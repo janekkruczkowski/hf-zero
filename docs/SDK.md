@@ -4,7 +4,7 @@ The CLI and all SDKs use the same Hyperframes rendering pipeline. Keep the CLI, 
 
 ## JavaScript
 
-Install `hf-zero-0.3.1.tgz` with pnpm. The following ES module assumes an existing project and a new output path. From a checkout you can import `./sdk/index.mjs` directly.
+Install `hf-zero-0.1.0.tgz` with pnpm. The following ES module assumes an existing project and a new output path. From a checkout you can import `./sdk/index.mjs` directly.
 
 ```js
 import { compatibility, inspect, renderMedia, renderStill, makeCancelSignal } from 'hf-zero'
@@ -68,7 +68,7 @@ The Python package is a client of the installed CLI. On a POSIX system with `uv`
 
 ```sh
 uv venv .venv
-uv pip install build/dist/hf_zero-0.3.1-py3-none-any.whl
+uv pip install build/dist/hf_zero-0.1.0-py3-none-any.whl
 export HFZ_CLI="$PWD/src/cli.mjs"
 ```
 

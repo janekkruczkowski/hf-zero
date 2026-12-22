@@ -8,6 +8,7 @@ import { render } from '../src/jobs.mjs'
 import { color, interpolateColors } from '../src/color.mjs'
 import { measureText, fontMetrics } from '../src/typography.mjs'
 import { length } from '../src/styles.mjs'
+import { createCanvas } from '@napi-rs/canvas'
 import { fontPlan } from '../src/fonts.mjs'
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hfz-author-'))
 const file = (name) => path.join(folder, name)
@@ -283,7 +284,15 @@ try {
         lineHeight: 1.22,
         fontWeight: 800
       })
-      assert.ok(Math.abs(label.width - 153.791) < 0.35)
+      // Windows Arial has different glyph advances from Liberation Sans.
+      // Independently verify the exact primary and fallback runs on this host.
+      const probe = createCanvas(1, 1).getContext('2d')
+      const heading = fontPlan({ ...base, fontSize: 52, fontWeight: 800 })
+      probe.font = heading.css
+      const latinWidth = probe.measureText('Test ').width
+      probe.font = heading.fallback
+      assert.ok(Math.abs(label.width - latinWidth - probe.measureText('ą').width) < 0.05)
+      if (process.platform !== 'win32') assert.ok(Math.abs(label.width - 153.791) < 0.35)
       assert.equal(label.baseline, 50)
       const mixed = measureText('ćśź', base)
       const pieces = Array.from('ćśź', (letter) => measureText(letter, base).width).reduce(

@@ -1,6 +1,6 @@
 # Native text compared with Hyperframes
 
-The original HF Zero 0.3.1 benchmark exposed differences in letter positions and stroke weight. This follow-up compares two layouts against the saved Hyperframes 0.10.57 browser export on Linux. It is an image test. The original L4 timings do not measure this change.
+The original pre-release benchmark exposed differences in letter positions and stroke weight. This follow-up compares two layouts against the saved Hyperframes 0.10.57 browser export on Linux. It is an image test. The original L4 timings do not measure this change.
 
 ## Setup
 

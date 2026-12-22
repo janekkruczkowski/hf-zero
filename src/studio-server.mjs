@@ -295,7 +295,7 @@ export function studio(file, engine, port = 4173, defaults = {}) {
     }
     try {
       if (route === '/health')
-        return json({ version: '0.3.1', ready: true, online: sockets.clients.size })
+        return json({ version: '0.1.0', ready: true, online: sockets.clients.size })
       if (route === '/events') {
         res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive' })
         res.write('event: ready\ndata: {}\n\n')

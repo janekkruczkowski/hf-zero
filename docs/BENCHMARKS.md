@@ -1,4 +1,6 @@
-# Measurements for HF Zero 0.3.1
+# HF Zero benchmarks
+
+The 0.3.x identifiers below refer to internal builds used before the first public release, v0.1.0. They are retained for reproducibility.
 
 ## One production project, two renderers
 

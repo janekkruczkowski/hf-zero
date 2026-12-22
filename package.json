@@ -95,7 +95,7 @@
     "hyperframes": "0.9.21",
     "prettier": "3.6.2"
   },
-  "version": "0.3.1",
+  "version": "0.1.0",
   "packageManager": "pnpm@11.15.1",
   "engines": {
     "node": ">=22.22"

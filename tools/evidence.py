@@ -12,7 +12,7 @@ from collections import Counter
 ROOT = Path(__file__).resolve().parents[1]
 B = ROOT/'build'
 DOC = ROOT/'docs'
-VERSION = json.loads((ROOT/'package.json').read_text())['version']
+VERSION = '0.3.1'  # Original internal benchmark build, independent of public tags.
 
 
 def read(name):

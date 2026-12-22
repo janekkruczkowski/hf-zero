@@ -98,7 +98,7 @@ export async function mcp(directory, engine) {
         result = {
           protocolVersion: '2024-11-05',
           capabilities: { tools: {} },
-          serverInfo: { name: 'hf-zero', version: '0.3.1' }
+          serverInfo: { name: 'hf-zero', version: '0.1.0' }
         }
       else if (req.method === 'tools/list') result = { tools }
       else if (req.method === 'tools/call') {

@@ -22,7 +22,7 @@ Podaj folder zawierający `index.html` albo sam plik HTML. Wybierz nową nazwę 
 Możesz też dodać sam pakiet w innym projekcie z plikiem `package.json`. Poniższy przykład zakłada, że właśnie w tym projekcie masz `index.html`.
 
 ```sh
-pnpm add /ścieżka/do/hf-zero/build/dist/hf-zero-0.3.1.tgz
+pnpm add /ścieżka/do/hf-zero/build/dist/hf-zero-0.1.0.tgz
 pnpm exec hfz render . -o film.mp4
 ```
 
@@ -68,7 +68,7 @@ pnpm hfz render ./projekt -o gpu.mp4 --fps 30 --crf 16 --compat native --backend
 
 ## Rzeczywisty projekt na Modalu
 
-Sprawdziliśmy jeden pionowy film 1080 × 1920 z dynamicznymi dymkami, maską, powiększanym rozmytym zdjęciem i muzyką. Wersja 0.3.0 zatrzymała się na błędnym pomiarze wysokości (`NaNpx`). Po poprawkach w HF Zero 0.3.1 oryginalny HTML przeszedł całą drogę natywną. Każdy wariant wykonaliśmy trzy razy w zmiennej kolejności na tej samej maszynie z L4, ośmioma rdzeniami CPU i 16 GiB RAM. Tabela pokazuje mediany od uruchomienia polecenia do zamknięcia MP4.
+Sprawdziliśmy jeden pionowy film 1080 × 1920 z dynamicznymi dymkami, maską, powiększanym rozmytym zdjęciem i muzyką. Wczesny prototyp zatrzymała się na błędnym pomiarze wysokości (`NaNpx`). Po poprawkach w późniejszym prototypie oryginalny HTML przeszedł całą drogę natywną. Każdy wariant wykonaliśmy trzy razy w zmiennej kolejności na tej samej maszynie z L4, ośmioma rdzeniami CPU i 16 GiB RAM. Tabela pokazuje mediany od uruchomienia polecenia do zamknięcia MP4.
 
 | Fragment | Hyperframes 0.10.57 | HF Zero przez Node | HF Zero bezpośrednio do FFmpeg | Stosunek czasów |
 | --- | ---: | ---: | ---: | ---: |

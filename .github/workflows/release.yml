@@ -1,0 +1,138 @@
+name: Build and publish HF Zero
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: hf-zero-release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Linux'
+        uses: bazel-contrib/setup-bazel@0.19.2
+      - name: Set up dependencies
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg libavformat-dev libavcodec-dev libswscale-dev libswresample-dev fonts-liberation pkg-config
+          else
+            brew list ffmpeg || brew install ffmpeg
+          fi
+          pnpm install --frozen-lockfile
+          rustup target add wasm32-unknown-unknown
+          pnpm build:wasm
+      - name: Exercise HTML, video, audio and Wasm replay
+        run: |
+          python tests/check.py
+          node tests/author.mjs
+          node tests/portable-replay.mjs
+      - name: Build GPU compositor and codec helper
+        run: |
+          pnpm build:gpu
+          pnpm build:codec
+      - name: Build and test Rattle on Linux
+        if: runner.os == 'Linux'
+        run: |
+          JOBS=2 pnpm build:linux
+          python tools/notices.py --rattle-only
+          HFZ_ENGINE="$PWD/build/hfz-linux-x86_64" python tests/check.py
+      - name: Stage platform artifacts
+        run: |
+          mkdir -p stage
+          if [ "$RUNNER_OS" = Linux ]; then
+            cp build/hfz*-linux-x86_64 build/rattle-notices.txt build/*.wasm stage/
+            for bin in hfz-gpu hfz-codec; do cp build/$bin stage/$bin-linux-x86_64; done
+          else
+            test "$(uname -m)" = arm64
+            for bin in hfz-portable hfz-image-portable hfz-mesh-portable hfz-dsp-portable hfz-gpu hfz-codec; do
+              cp build/$bin stage/$bin-darwin-arm64
+            done
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-${{ matrix.os }}
+          path: stage/
+          if-no-files-found: error
+  package:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: platform-*
+          merge-multiple: true
+          path: build
+      - name: Package from this run only
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg fonts-liberation
+          python -m pip install uv
+          pnpm install --frozen-lockfile
+          chmod +x build/*-linux-x86_64 build/*-darwin-arm64
+          rustup component add rust-docs
+          cargo fetch --locked --manifest-path sdk/rust/Cargo.toml
+          python tools/notices.py
+          node -e "for(const f of require('./package.json').publishConfig.executableFiles) require('fs').accessSync(f,1)"
+          bash tools/packages.sh
+          bash tools/test-install.sh
+          bash tools/source.sh
+          cp build/hf-zero-source.zip build/dist/
+          cd build/dist
+          sha256sum *.tgz *.whl *.tar.gz *.crate *.zip > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: distribution
+          path: build/dist/
+          if-no-files-found: error
+  publish:
+    needs: package
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: distribution
+          path: dist
+      - name: Verify and publish a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd dist
+          sha256sum -c SHA256SUMS
+          version=$(tar -xOf hf-zero-*.tgz package/package.json | jq -r .version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test "$GITHUB_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "HF Zero v$version" --notes "Render supported Hyperframes projects without Chrome. Install the CLI with pnpm add https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/hf-zero-$version.tgz. See the [quick start](https://github.com/$GITHUB_REPOSITORY/tree/v$version#readme) for requirements, compatibility and licensing." \
+            SHA256SUMS *.tgz *.whl *.tar.gz *.crate *.zip

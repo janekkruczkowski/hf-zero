@@ -1,14 +1,21 @@
-# HF Zero
+# HF Zero · Render Hyperframes videos faster
 
-Render a **Hyperframes HTML project** to video, audio or individual frames. HF Zero reads `index.html`, composition attributes, local assets and paused GSAP timelines. For the supported subset, a native Rattle compositor replaces browser frame capture. You can keep using the same project directory. A basic local export needs no account or JSX conversion.
+**A 49-second video took 24 seconds to render. The same HTML took 56 seconds in Hyperframes.**
 
-[Getting started in Polish](docs/HYPERFRAMES.md) · [Measurements](docs/BENCHMARKS.md) · [Interactive examples](docs/porownanie.html) · [Architecture](docs/ARCHITECTURE.md) · [License](LICENSE)
+Keep your HTML, assets and GSAP timeline. HF Zero renders supported scenes directly on the CPU or GPU, skipping Chrome’s frame-by-frame capture. If you generate dozens of videos from the same template, those saved seconds add up.
 
-**Same HTML, 1,480 frames, 56.03 s → 24.12 s.** On one 1080 × 1920 chat animation with music, HF Zero 0.3.1 took 57% less time than Hyperframes 0.10.57. Both ran on the same NVIDIA L4 worker, three exports each. The estimated compute cost fell from $0.01940 to $0.00835 per export.
+[Get HF Zero](https://github.com/janekkruczkowski/hf-zero/releases) · [Run the demo](#render-a-project) · [Check compatibility](#predict-the-route-and-check-the-actual-export) · [Polski](docs/HYPERFRAMES.md)
 
-**What about text?** The original test scored 0.9734 mean SSIM and 51.72 mean VMAF. In a separate [typography comparison](docs/TYPOGRAPHY.md) against the same reference, the new Linux font profile improved mean SSIM from 0.9734 to 0.9917 and VMAF from 51.69 to 81.13. Some letter edges still differ. The follow-up used Metal for replay. [Inspect every score](docs/typography-frames.csv) or [repeat the comparison on your own project](docs/BENCHMARKS.md#compare-your-project-on-modal).
+| Same 1080 × 1920 project | Hyperframes | HF Zero | Speedup |
+| --- | ---: | ---: | ---: |
+| First 4 seconds | 14.24 s | **5.83 s** | 2.44× |
+| Full 1,480 frames | 56.03 s | **24.12 s** | 2.32× |
 
-[Source-available](LICENSE) · Free for personal use, internal business use and finished client videos. Customer-controlled rendering in a monetized service requires a [separate license](docs/LICENSING.md).
+That’s **31.91 seconds saved per full export**. At the same rate, 100 sequential exports would finish about 53 minutes sooner.
+
+We timed three runs per renderer on one NVIDIA L4 with Hyperframes 0.10.57 and a pre-release build of HF Zero. Both encoded H.264 on CPU. Your results depend on the scene. The original renders differed around text. A separate [font comparison](docs/TYPOGRAPHY.md) improved mean SSIM from 0.9734 to 0.9917. [See the timings](docs/BENCHMARKS.md) or [run your own benchmark](#run-a-local-benchmark).
+
+Free for personal use, internal business use and finished client videos. Paid customer-facing rendering services need a [separate license](docs/LICENSING.md).
 
 ## Render a project
 
@@ -72,7 +79,7 @@ Set `HFZ_FONT_PROFILE=linux` to preview these choices on a Mac with Arial. `HFZ_
 HFZ_FONT_PROFILE=linux pnpm hfz render ./project -o linux-preview.mp4 --fps 30
 ```
 
-[Typography measurements](docs/TYPOGRAPHY.md) compare both settings on all 1,480 frames. The timings above describe the original 0.3.1 build. The typography update was evaluated separately. For exact browser typography, use `--compat hyperframes` with the same fonts, OS and browser as your reference.
+[Typography measurements](docs/TYPOGRAPHY.md) compare both settings on all 1,480 frames. The typography update was evaluated separately. For exact browser typography, use `--compat hyperframes` with the same fonts, OS and browser as your reference.
 
 ### Predict the route and check the actual export
 
@@ -120,7 +127,7 @@ Linux uses the pinned [Rattle compiler](https://github.com/rattle-tools/rattle-t
 | --- | --- | --- |
 | Linux x86-64 with AVX2 | Rattle CPU | OpenCL or Vulkan with compatible drivers |
 | macOS Apple Silicon | Optimized portable CPU | Metal, OpenCL or Vulkan via MoltenVK |
-| Other Node platforms | WebAssembly fallback wherever the native JS dependencies are available | Build a local portable executable with stable Rust. Windows CI is configured and has not been run here. |
+| Other Node platforms | WebAssembly fallback wherever the native JS dependencies are available | Build a local portable executable with stable Rust. Check the [current platform tests](https://github.com/janekkruczkowski/hf-zero/actions/workflows/test.yml). |
 
 Use `--backend wasm` to choose portable replay, or `HFZ_ENGINE` to override the CPU executable. Build Wasm with `rustup target add wasm32-unknown-unknown` and `pnpm build:wasm`. Bun can execute `bun src/cli.mjs render example -o output.mp4` with the dependencies already installed. Prepared HFZ1 visuals can also run without any JavaScript runtime.
 
@@ -161,7 +168,7 @@ A single 1080 × 1920 RGBA frame occupies 8,294,400 bytes. A 1,480-frame export 
 
 ### What changed on a real project
 
-The same source used JavaScript to create chat bubbles and measure them after fonts loaded. GSAP animated the conversation over a moving, blurred photo. HF Zero 0.3.0 stopped on a missing DOM measurement. Version 0.3.1 handles those measurements, the initial GSAP state and the repeated text and background work. The project took the native route throughout.
+The same source used JavaScript to create chat bubbles and measure them after fonts loaded. GSAP animated the conversation over a moving, blurred photo. HF Zero measures the messages after fonts load and reuses the rendered text and background as they move. The project took the native route throughout.
 
 | Segment at 30 fps | Hyperframes | HF Zero GPU via Node | HF Zero GPU direct | Ratio vs Hyperframes |
 | --- | ---: | ---: | ---: | ---: |
