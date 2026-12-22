@@ -4,10 +4,13 @@ HF Zero otwiera projekt Hyperframes z pliku index.html. Skrypty GSAP i oś czasu
 
 ## Pierwszy eksport z istniejącego projektu
 
-Jeśli masz pełny ZIP, rozpakuj go. W katalogu `hf-zero` uruchom poniższe polecenia. Potrzebujesz Node.js 22.22 lub nowszego, pnpm i FFmpeg z `ffprobe`, `libx264` oraz AAC. Pierwsze polecenie pobiera zależności. Silniki są już skompilowane.
+Zainstaluj Git, Node.js 22.22 lub nowszy, pnpm, stabilny Rust i FFmpeg z `ffprobe`, `libx264` oraz AAC. Poniższe polecenia pobierają kod i budują przenośny silnik CPU. Na Linuksie możesz też wybrać [kompilację w Rattle](../README.md#use-the-source-checkout).
 
 ```sh
+git clone https://github.com/janekkruczkowski/hf-zero.git
+cd hf-zero
 pnpm install --frozen-lockfile
+pnpm build:portable
 pnpm hfz doctor
 pnpm hfz render example -o demo.mp4
 pnpm hfz compat "/ścieżka/do/projektu"

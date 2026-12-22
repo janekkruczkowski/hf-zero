@@ -12,28 +12,32 @@ Render a **Hyperframes HTML project** to video, audio or individual frames. HF Z
 
 ## Render a project
 
-Use Node.js 22.22+ or 24, pnpm and FFmpeg with `ffprobe`, libx264 and AAC on your PATH. From a directory with a `package.json`, install the [preview build with the typography update](https://github.com/janekkruczkowski/hf-zero/releases/tag/v0.3.2-rc.1). It includes native and WebAssembly targets. You can also [build from source](#use-the-source-checkout).
+Install Git, Node.js 22.22+ or 24, pnpm, stable Rust and FFmpeg with `ffprobe`, libx264 and AAC on your PATH. The following commands build the portable CPU renderer and export a four-second demo. For the Rattle build on Linux x86-64 AVX2, see [build options](#use-the-source-checkout).
 
 ```sh
-pnpm add https://github.com/janekkruczkowski/hf-zero/releases/download/v0.3.2-rc.1/hf-zero-0.3.2-rc.1.tgz
-pnpm exec hfz doctor
-pnpm exec hfz compat ./project
-pnpm exec hfz render ./project -o movie.mp4 --fps 30
+git clone https://github.com/janekkruczkowski/hf-zero.git
+cd hf-zero
+pnpm install --frozen-lockfile
+pnpm build:portable
+pnpm hfz doctor
+pnpm hfz render example -o example.mp4 --fps 30
 ```
 
-Use an unused output path. To try the included Hyperframes composition first, create a new folder and render it.
+For your own project, replace `example` with the folder containing your `index.html`. Run `pnpm hfz compat ./project` to check the recommended route. Choose an unused output path.
+
+To try Studio with a fresh project, run these commands from the same checkout.
 
 ```sh
-pnpm exec hfz init my-first-video
-pnpm exec hfz preview my-first-video
+pnpm hfz init my-first-video
+pnpm hfz preview my-first-video
 ```
 
 Open the loopback URL printed by Studio. Use the timeline to move or trim clips, inspect variables and layers, play the composition, and export HTML or MP4. The original source is preserved. Stop the server with Ctrl+C.
 
 ```sh
-pnpm exec hfz snapshot my-first-video --at 0,1.5,3 --no-end -o shots
-pnpm exec hfz render my-first-video -o demo.mp4 -f 30 --crf 17
-pnpm exec hfz measure demo.mp4
+pnpm hfz snapshot my-first-video --at 0,1.5,3 --no-end -o shots
+pnpm hfz render my-first-video -o demo.mp4 -f 30 --crf 17
+pnpm hfz measure demo.mp4
 ```
 
 ## What runs a Hyperframes project?
@@ -73,9 +77,9 @@ HFZ_FONT_PROFILE=linux pnpm hfz render ./project -o linux-preview.mp4 --fps 30
 ### Predict the route and check the actual export
 
 ```sh
-pnpm exec hfz compat ./project
-pnpm exec hfz render ./project -o native.mp4 --compat native --json
-pnpm exec hfz render ./project -o automatic.mp4 --compat auto --json
+pnpm hfz compat ./project
+pnpm hfz render ./project -o native.mp4 --compat native --json
+pnpm hfz render ./project -o automatic.mp4 --compat auto --json
 ```
 
 `hfz compat` reads the entry page, local styles, static imports and nested compositions. It reports a recommended `route` plus `findings` with the file, line, code and reason. It does not execute the page. A dynamic script can still fail at render time. Check the returned `backend` on the actual export and inspect representative frames.
@@ -93,7 +97,7 @@ For a mostly native project, pre-rendering an incompatible intro as a separate v
 
 ## Use the source checkout
 
-The full binary bundle includes the `build` directory. To install just the package, use `pnpm add /path/to/hf-zero/build/dist/hf-zero-0.3.1.tgz` from another project. The source ZIP and Git checkout omit binary outputs. Install dependencies at the repository root. With the full bundle, skip the build commands.
+The Git checkout and GitHub source archives omit compiled binaries. Install dependencies at the repository root and choose one CPU build below.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -169,7 +173,7 @@ The middle column isolates the cost of routing raw frames through Node. Connecti
 The direct path is automatic for sequential H.264 MP4 exports using Node on Linux or macOS with a native executable. Progress callbacks, resumable jobs, parallel workers, HLS and Wasm use the buffered path. Check `transfer` in the render JSON. To run the control, use `HFZ_DIRECT_PIPE=0`. To require the GPU configuration used here, run the following command on a compatible machine.
 
 ```sh
-pnpm exec hfz render ./project -o gpu.mp4 --fps 30 --crf 16 --compat native --backend opencl --hardware --json
+pnpm hfz render ./project -o gpu.mp4 --fps 30 --crf 16 --compat native --backend opencl --hardware --json
 ```
 
 ### Run a local benchmark
@@ -188,9 +192,9 @@ For the GPU option, choose `metal`, `opencl` or `vulkan` as supported on your ma
 ### Check your own material
 
 ```sh
-pnpm exec hfz render ./project -o reference.mp4 --compat hyperframes --fps 30 --crf 16
-pnpm exec hfz render ./project -o candidate.mp4 --compat native --fps 30 --crf 16
-pnpm exec hfz diff reference.mp4 candidate.mp4 differences.png
+pnpm hfz render ./project -o reference.mp4 --compat hyperframes --fps 30 --crf 16
+pnpm hfz render ./project -o candidate.mp4 --compat native --fps 30 --crf 16
+pnpm hfz diff reference.mp4 candidate.mp4 differences.png
 ```
 
 For timing the official CLI, call `hyperframes render` directly to avoid staging overhead. Use the same input tree, resolution, fps, quality target and hardware. Time each renderer from command launch until it closes the output. Compare the same segment at multiple durations. A speed ratio measured on different projects cannot isolate duration. In a checkout, the [per-frame tool](tools/benchmarks/frames.py) rejects mismatched timestamps and exports SSIM, PSNR, VMAF and luminance differences for every frame. FFmpeg needs the relevant filters.
