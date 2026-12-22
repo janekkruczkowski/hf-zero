@@ -1,6 +1,11 @@
 name: Build and publish HF Zero
 on:
   workflow_dispatch:
+    inputs:
+      platform_runs:
+        description: 'Optional trusted release run IDs for Linux, macOS and Windows, separated by spaces'
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
@@ -9,7 +14,7 @@ concurrency:
 
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.platform_runs
     strategy:
       fail-fast: false
       matrix:
@@ -74,7 +79,7 @@ jobs:
           path: stage/
           if-no-files-found: error
   windows:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && !inputs.platform_runs
     runs-on: windows-latest
     timeout-minutes: 20
     env:
@@ -112,6 +117,12 @@ jobs:
           if-no-files-found: error
   package:
     needs: [build, windows]
+    if: >-
+      always() && !cancelled() && github.ref == 'refs/heads/main' &&
+      (inputs.platform_runs || (needs.build.result == 'success' && needs.windows.result == 'success'))
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -125,12 +136,19 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Recover platform builds after runner capacity failures
+        if: inputs.platform_runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLATFORM_RUNS: ${{ inputs.platform_runs }}
+        run: bash tools/recover-platforms.sh
       - uses: actions/download-artifact@v4
+        if: ${{ !inputs.platform_runs }}
         with:
           pattern: platform-*
           merge-multiple: true
           path: build
-      - name: Package from this run only
+      - name: Package verified builds
         run: |
           sudo sed -i 's/azure.archive.ubuntu.com/archive.ubuntu.com/g' /etc/apt/sources.list.d/ubuntu.sources
           sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 update
