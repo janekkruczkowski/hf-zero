@@ -188,6 +188,10 @@
     "build/hfz-dsp-portable-darwin-arm64",
     "build/hfz-dsp.wasm",
     "engine/analysis/src",
+    "build/hfz-portable-win32-x64.exe",
+    "build/hfz-mesh-portable-win32-x64.exe",
+    "build/hfz-image-portable-win32-x64.exe",
+    "build/hfz-dsp-portable-win32-x64.exe",
     "tools/lanes.rs"
   ],
   "publishConfig": {

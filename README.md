@@ -17,6 +17,18 @@ We timed three runs per renderer on one NVIDIA L4 with Hyperframes 0.10.57 and a
 
 Free for personal use, internal business use and finished client videos. Paid customer-facing rendering services need a [separate license](docs/LICENSING.md).
 
+## Windows x64
+
+[Download HF Zero for Windows x64](https://github.com/janekkruczkowski/hf-zero/releases/latest/download/hf-zero-windows-x64.zip). The ZIP includes four native CPU executables. You can skip the Rust compiler. Install Node.js 24, pnpm and FFmpeg with ffprobe, libx264 and AAC on PATH. Extract the ZIP, open PowerShell in the folder containing package.json and run
+
+```powershell
+pnpm install --frozen-lockfile
+pnpm hfz doctor
+pnpm hfz render example -o example.mp4 --fps 30
+```
+
+The Windows package uses the portable CPU backend. GPU helpers ship for Linux x64 and Apple Silicon.
+
 ## Render a project
 
 Install Git, Node.js 22.22+ or 24, pnpm, stable Rust and FFmpeg with `ffprobe`, libx264 and AAC on your PATH. The following commands build the portable CPU renderer and export a four-second demo. For the Rattle build on Linux x86-64 AVX2, see [build options](#use-the-source-checkout).

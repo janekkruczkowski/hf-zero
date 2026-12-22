@@ -32,8 +32,9 @@ jobs:
       - name: Set up dependencies
         run: |
           if [ "$RUNNER_OS" = Linux ]; then
-            sudo apt-get update
-            sudo apt-get install -y ffmpeg libavformat-dev libavcodec-dev libswscale-dev libswresample-dev fonts-liberation pkg-config
+            sudo sed -i 's/azure.archive.ubuntu.com/archive.ubuntu.com/g' /etc/apt/sources.list.d/ubuntu.sources
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 update
+            sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 install -y --no-install-recommends ffmpeg libavformat-dev libavcodec-dev libswscale-dev libswresample-dev fonts-liberation pkg-config
           else
             brew list ffmpeg || brew install ffmpeg
           fi
@@ -72,8 +73,45 @@ jobs:
           name: platform-${{ matrix.os }}
           path: stage/
           if-no-files-found: error
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: choco install ffmpeg -y --no-progress
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:portable
+      - run: python tests/check.py
+      - run: node tests/author.mjs
+      - name: Test release filenames on Windows
+        run: |
+          New-Item -ItemType Directory -Force stage
+          foreach ($stem in @('hfz','hfz-image','hfz-mesh','hfz-dsp')) {
+            Move-Item "build/$stem-portable.exe" "build/$stem-portable-win32-x64.exe"
+          }
+          Copy-Item build/*-win32-x64.exe stage/
+          pnpm hfz render example -o build/demo.mp4 --fps 30
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if ((ffprobe -v error -select_streams v:0 -show_entries stream=nb_frames -of csv=p=0 build/demo.mp4) -ne '120') { throw 'Incomplete demo' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: platform-windows
+          path: stage/
+          if-no-files-found: error
   package:
-    needs: build
+    needs: [build, windows]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -94,8 +132,9 @@ jobs:
           path: build
       - name: Package from this run only
         run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-liberation
+          sudo sed -i 's/azure.archive.ubuntu.com/archive.ubuntu.com/g' /etc/apt/sources.list.d/ubuntu.sources
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 update
+          sudo apt-get -o Acquire::Retries=2 -o Acquire::http::Timeout=15 install -y --no-install-recommends ffmpeg fonts-liberation
           python -m pip install uv
           pnpm install --frozen-lockfile
           chmod +x build/*-linux-x86_64 build/*-darwin-arm64
@@ -107,6 +146,7 @@ jobs:
           bash tools/test-install.sh
           bash tools/source.sh
           cp build/hf-zero-source.zip build/dist/
+          python tools/windows.py
           cd build/dist
           sha256sum *.tgz *.whl *.tar.gz *.crate *.zip > SHA256SUMS
       - uses: actions/upload-artifact@v4
@@ -134,5 +174,5 @@ jobs:
           [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
           test "$GITHUB_SHA" = "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
           gh release create "v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "HF Zero v$version" --notes "Render supported Hyperframes projects without Chrome. Install the CLI with pnpm add https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/hf-zero-$version.tgz. See the [quick start](https://github.com/$GITHUB_REPOSITORY/tree/v$version#readme) for requirements, compatibility and licensing." \
+            --title "HF Zero v$version" --notes "Render supported Hyperframes projects without Chrome. [Windows x64 CPU download](https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/hf-zero-windows-x64.zip) requires Node.js, pnpm and FFmpeg. Install the cross-platform CLI with pnpm add https://github.com/$GITHUB_REPOSITORY/releases/download/v$version/hf-zero-$version.tgz. See the [quick start](https://github.com/$GITHUB_REPOSITORY/tree/v$version#readme) for requirements, compatibility and licensing." \
             SHA256SUMS *.tgz *.whl *.tar.gz *.crate *.zip
