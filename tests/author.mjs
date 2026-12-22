@@ -12,7 +12,9 @@ import { fontPlan } from '../src/fonts.mjs'
 const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'hfz-author-'))
 const file = (name) => path.join(folder, name)
 const write = (name, value) => fs.writeFileSync(file(name), value)
-const engine = process.env.HFZ_ENGINE ?? path.resolve('build/hfz-portable')
+const engine =
+  process.env.HFZ_ENGINE ??
+  path.resolve('build/hfz-portable' + (process.platform === 'win32' ? '.exe' : ''))
 const scene = (body, style = '', extra = '', script = '') =>
   write(
     'index.html',

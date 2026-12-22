@@ -1,9 +1,19 @@
 name: Portable renderer
-on: [push, pull_request]
+on:
+  push:
+    branches: ['**']
+  pull_request:
+concurrency:
+  group: portable-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUNBUFFERED: '1'
+  PYTHONUTF8: '1'
 permissions:
   contents: read
 jobs:
   test:
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:

@@ -6,7 +6,7 @@ from tempfile import TemporaryDirectory
 
 
 def run(*args):
-    return subprocess.check_output(args)
+    return subprocess.check_output(args, timeout=90)
 
 
 def pixels(file):

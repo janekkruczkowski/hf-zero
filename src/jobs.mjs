@@ -455,19 +455,36 @@ async function renderJob(input, mode, out, options, engine) {
           meta.transfer = 'direct'
         } else {
           if (mode === 'render') meta.transfer = 'buffered'
-          const child = spawn('ffmpeg', encoderArgs(scene, mode, out, options), {
+          // Windows FFmpeg cannot rely on inheriting a fourth POSIX descriptor.
+          // Stage raw PCM beside the temporary movie and remove it before HLS publication.
+          const pcm =
+            sound && process.platform === 'win32'
+              ? path.join(path.dirname(out), randomUUID() + '.pcm')
+              : null
+          const args = encoderArgs(scene, mode, out, options)
+          if (pcm) {
+            args[args.indexOf('pipe:3')] = pcm
+            await pipeline(
+              mixedPCM(scene, { ...options, engine }),
+              fs.createWriteStream(pcm, { flags: 'wx' }),
+              { signal: options.signal }
+            )
+          }
+          const child = spawn('ffmpeg', args, {
             signal: options.signal,
-            stdio: ['pipe', 'ignore', 'inherit', sound ? 'pipe' : 'ignore']
+            stdio: ['pipe', 'ignore', 'inherit', sound && !pcm ? 'pipe' : 'ignore']
           })
           try {
             await Promise.all([
               wait(child),
               pipeline(raw, child.stdin),
-              sound ? pipeline(mixedPCM(scene, { ...options, engine }), child.stdio[3]) : null
+              sound && !pcm ? pipeline(mixedPCM(scene, { ...options, engine }), child.stdio[3]) : null
             ])
           } catch (e) {
             child.kill()
             throw e
+          } finally {
+            if (pcm) fs.rmSync(pcm, { force: true })
           }
         }
       }
