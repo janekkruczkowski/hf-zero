@@ -1,0 +1,70 @@
+-- Distances are non-negative fixed-point units. The claims concern used
+-- track sizes, not a browser's choice of font, bidi ordering or grid rules.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌/◌
+from native.Nat use mul-le-mul_right, add-mul, mul_comm
+from std.Path use ◌≡◌
+
+abbrev pub inset : ℕ → ℕ
+inset width = width / 20
+pub title_inside_action : (w : ℕ) → inset w ≤ w / 10
+title_inside_action w = omega
+pub inset_nonempty : (w : ℕ) → 0 < w → inset w * 2 < w
+inset_nonempty w h = omega
+pub text_inside : (w x size : ℕ) → inset w ≤ x → x + size ≤ w - inset w → size ≤ w - 2 * inset w
+text_inside w x size a b = omega
+pub left_repair : (w size : ℕ) → size ≤ w - 2 * inset w → inset w + size ≤ w - inset w
+left_repair w size h = omega
+pub right_repair : (w size : ℕ) → size ≤ w - 2 * inset w → inset w ≤ w - inset w - size
+right_repair w size h = omega
+pub move_lower : (top h gap : ℕ) → 0 < gap → top + h < top + h + gap
+move_lower top h gap e = omega
+pub move_upper : (top h gap : ℕ) → h + gap ≤ top → (top - gap - h) + h + gap ≡ top
+move_upper top h gap e = omega
+pub strict_repair : (before after : ℕ) → after < before → after + 1 ≤ before
+strict_repair before after h = omega
+pub no_regression : (a b c : ℕ) → b < a → c < b → c + 2 ≤ a
+no_regression a b c x y = omega
+abbrev pub remaining : ℕ → ℕ → ℕ → ℕ
+remaining outer left right = outer - left - right
+pub content_fits : (w l r : ℕ) → l + r ≤ w → remaining w l r + l + r ≡ w
+content_fits w l r h = omega
+pub single_track : (w gap : ℕ) → w - (1 - 1) * gap ≡ w
+single_track w gap = omega
+pub two_tracks : (w gap : ℕ) → gap ≤ w → 2 * ((w - gap) / 2) + gap ≤ w
+two_tracks w gap h = omega
+pub track_rounding : (w gap : ℕ) → gap ≤ w → w - (2 * ((w - gap) / 2) + gap) ≤ 1
+track_rounding w gap h = omega
+pub named_negative_line : (n k : ℕ) → 0 < k → k ≤ n + 1 → n + 1 - k ≤ n
+named_negative_line n k h e = omega
+pub implicit_limit : (i span : ℕ) → i + span ≤ 2048 → 0 < span → i + span - 1 < 2048
+implicit_limit i span h e = omega
+pub track_span : (a b end : ℕ) → a ≤ b → b ≤ end → b - a + (end - b) ≡ end - a
+track_span a b end h e = omega
+pub track_key : (x y : ℕ) → x < 2048 → y < 2048 → y * 2048 + x < 4194304
+track_key x y hx hy = omega
+pub track_identity : (x y u v : ℕ) → x < 2048 → u < 2048 → y * 2048 + x ≡ v * 2048 + u → (x ≡ u) × (y ≡ v)
+track_identity x y u v hx hu he = (omega, omega)
+pub rows_separate : (y gap size : ℕ) → 0 < gap → y + size < y + size + gap
+rows_separate y gap size h = omega
+pub margin_balance : (w size : ℕ) → size ≤ w → (w - size) / 2 + size + ((w - size + 1) / 2) ≡ w
+margin_balance w size h = omega
+pub measure_limit : (text cap : ℕ) → cap < text → text - (text - cap) ≡ cap
+measure_limit text cap h = omega
+pub grid_gap_budget : (count gap : ℕ) → count ≤ 2048 → gap ≤ 8192 → (count - 1) * gap ≤ 16769024
+grid_gap_budget count gap hc hg =
+  let step : count - 1 ≤ 2047 = omega in
+  omega (mul-le-mul_right gap step)
+abbrev pub glyph_slot : ℕ → ℕ → ℕ
+glyph_slot box padding = box + 2 * padding
+pub glyph_ink : (box padding k : ℕ) → k < box → padding + k < glyph_slot box padding
+glyph_ink box padding k h = omega
+pub shelf_next : (x box padding page : ℕ) → x + glyph_slot box padding ≤ page → x + padding + box ≤ page
+shelf_next x box padding page h = omega
+pub atlas_row : (x y w : ℕ) → x < w → x + w * y < w * (y + 1)
+atlas_row x y w h = omega (mul_comm w (y + 1), add-mul y 1 w, mul_comm w y)
+pub atlas_budget : (squares pages : ℕ) → squares * pages ≤ 67108864 → squares * pages * 4 ≤ 268435456
+atlas_budget squares pages h = omega
+pub pen_advance : (pos first second : ℕ) → pos + first + second ≡ pos + (first + second)
+pen_advance pos first second = omega
+pub page_has_line : (lines count : ℕ) → lines < count → 0 < count - lines
+page_has_line lines count h = omega

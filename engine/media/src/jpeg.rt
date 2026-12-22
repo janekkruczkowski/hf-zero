@@ -1,0 +1,721 @@
+#![dialect(Rust)]
+// Eight-bit sequential and progressive Huffman JPEG. Components are stored
+// as quantized DCT blocks between scans, then sampled at pixel centers.
+use crate::send;
+
+const ORDER: [usize; 64] = [
+    0, 1, 8, 16, 9, 2, 3, 10, 17, 24, 32, 25, 18, 11, 4, 5, 12, 19, 26, 33, 40, 48, 41, 34, 27, 20,
+    13, 6, 7, 14, 21, 28, 35, 42, 49, 56, 57, 50, 43, 36, 29, 22, 15, 23, 30, 37, 44, 51, 58, 59,
+    52, 45, 38, 31, 39, 46, 53, 60, 61, 54, 47, 55, 62, 63,
+];
+fn be(d: &[u8], i: usize) -> usize {
+    256 * d[i] as usize + d[i + 1] as usize
+}
+
+struct Reader {
+    pos: usize,
+    available: usize,
+    acc: usize,
+    bad: bool,
+}
+impl Reader {
+    fn bits(&mut self, d: &[u8], n: usize) -> usize {
+        while self.available < n {
+            if self.pos >= d.len() {
+                self.bad = true;
+                return 0;
+            }
+            let b = d[self.pos];
+            self.pos += 1;
+            if b == 255 {
+                if self.pos >= d.len() || d[self.pos] != 0 {
+                    self.bad = true;
+                    return 0;
+                }
+                self.pos += 1;
+            }
+            self.acc = self.acc * 256 + b as usize;
+            self.available += 8;
+        }
+        self.available -= n;
+        let value = self.acc >> self.available;
+        self.acc &= (1usize << self.available) - 1;
+        value
+    }
+    fn extend(&mut self, d: &[u8], n: usize) -> i32 {
+        if n == 0 {
+            return 0;
+        }
+        let v = self.bits(d, n) as i32;
+        if v < 1 << (n - 1) {
+            v + 1 - (1 << n)
+        } else {
+            v
+        }
+    }
+}
+struct Codes {
+    count: [usize; 16],
+    symbols: [u8; 256],
+}
+impl Codes {
+    fn symbol(&self, b: &mut Reader, data: &[u8]) -> usize {
+        let mut k = 0;
+        let mut prefix = 0;
+        let mut off = 0;
+        while k < 16 {
+            prefix = prefix * 2 + b.bits(data, 1);
+            let n = self.count[k];
+            if prefix < n {
+                return self.symbols[off + prefix] as usize;
+            }
+            prefix -= n;
+            off += n;
+            k += 1;
+        }
+        b.bad = true;
+        0
+    }
+}
+
+struct Component {
+    id: u8,
+    h: usize,
+    v: usize,
+    qt: usize,
+    dc: usize,
+    ac: usize,
+    width: usize,
+    height: usize,
+    pitch: usize,
+    delta: i32,
+    coeffs: Vec<i32>,
+    pixels: Vec<u8>,
+}
+struct Scan {
+    first: usize,
+    last: usize,
+    high: usize,
+    low: usize,
+    remaining: usize,
+}
+fn refine(v: &mut i32, step: i32, b: &mut Reader, data: &[u8]) {
+    if b.bits(data, 1) != 0 && (*v & step) == 0 {
+        if *v >= 0 {
+            *v += step;
+        } else {
+            *v -= step;
+        }
+    }
+}
+
+fn block(
+    data: &[u8],
+    b: &mut Reader,
+    part: &mut Component,
+    off: usize,
+    tables: &[Codes],
+    scan: &mut Scan,
+) -> bool {
+    let step = 1i32 << scan.low;
+    let coeffs = &mut part.coeffs[off..off + 64];
+    let mut k = scan.first;
+    if k == 0 {
+        if scan.high == 0 {
+            let n = tables[part.dc].symbol(b, data);
+            if n > 11 {
+                return false;
+            }
+            part.delta += b.extend(data, n);
+            if part.delta < -32768 || part.delta > 32767 {
+                return false;
+            }
+            coeffs[0] = part.delta * step;
+        } else if b.bits(data, 1) != 0 {
+            coeffs[0] |= step;
+        }
+        k = 1;
+    }
+    if k > scan.last {
+        return !b.bad;
+    }
+    while k <= scan.last && scan.remaining == 0 {
+        let code = tables[part.ac].symbol(b, data);
+        if b.bad {
+            return false;
+        }
+        let mut run = code >> 4;
+        let size = code & 15;
+        if size == 0 && run != 15 {
+            scan.remaining = (1usize << run) + b.bits(data, run);
+            break;
+        }
+        if scan.high == 0 {
+            if size > 10 {
+                return false;
+            }
+            k += run;
+            if k > scan.last {
+                return false;
+            }
+            if size != 0 {
+                coeffs[ORDER[k]] = b.extend(data, size) * step;
+            }
+            k += 1;
+        } else {
+            if size > 1 {
+                return false;
+            }
+            let new_value = if size == 1 {
+                if b.bits(data, 1) == 0 {
+                    -step
+                } else {
+                    step
+                }
+            } else {
+                0
+            };
+            while k <= scan.last {
+                let v = &mut coeffs[ORDER[k]];
+                if *v != 0 {
+                    refine(v, step, b, data);
+                } else if run == 0 {
+                    *v = new_value;
+                    k += 1;
+                    break;
+                } else {
+                    run -= 1;
+                }
+                k += 1;
+            }
+            if run > 0 {
+                return false;
+            }
+        }
+    }
+    if scan.remaining > 0 {
+        if scan.high > 0 {
+            while k <= scan.last {
+                let v = &mut coeffs[ORDER[k]];
+                if *v != 0 {
+                    refine(v, step, b, data);
+                }
+                k += 1;
+            }
+        }
+        scan.remaining -= 1;
+    }
+    !b.bad
+}
+
+fn entropy(
+    data: &[u8],
+    pos: &mut usize,
+    begin: usize,
+    parts: &mut [Component],
+    tables: &[Codes],
+    cols: usize,
+    rows: usize,
+    interval: usize,
+    progressive: bool,
+) -> bool {
+    if begin + 4 > *pos {
+        return false;
+    }
+    let n = data[begin] as usize;
+    if n < 1 || n > parts.len() || begin + 4 + 2 * n != *pos {
+        return false;
+    }
+    let mut which = [0usize; 4];
+    let mut i = 0;
+    while i < n {
+        let id = data[begin + 1 + 2 * i];
+        let selector = data[begin + 2 + 2 * i] as usize;
+        let mut j = 0;
+        while j < parts.len() && parts[j].id != id {
+            j += 1;
+        }
+        if j == parts.len() || selector >> 4 > 3 || selector & 15 > 3 {
+            return false;
+        }
+        which[i] = j;
+        parts[j].delta = 0;
+        parts[j].dc = selector >> 4;
+        parts[j].ac = 4 + (selector & 15);
+        i += 1;
+    }
+    let mut scan = Scan {
+        first: data[*pos - 3] as usize,
+        last: data[*pos - 2] as usize,
+        high: (data[*pos - 1] >> 4) as usize,
+        low: (data[*pos - 1] & 15) as usize,
+        remaining: 0,
+    };
+    if scan.first > scan.last
+        || scan.last >= 64
+        || scan.low > 13
+        || scan.high > 13
+        || (scan.high != 0 && scan.high != scan.low + 1)
+    {
+        return false;
+    }
+    if progressive {
+        if (scan.first == 0 && scan.last != 0) || (scan.first != 0 && n > 1) {
+            return false;
+        }
+    } else if scan.first != 0 || scan.last != 63 || scan.low != 0 || scan.high != 0 {
+        return false;
+    }
+    let xcount = if n > 1 {
+        cols
+    } else {
+        (parts[which[0]].width + 7) / 8
+    };
+    let ycount = if n > 1 {
+        rows
+    } else {
+        (parts[which[0]].height + 7) / 8
+    };
+    let mut b = Reader {
+        pos: *pos,
+        available: 0,
+        acc: 0,
+        bad: false,
+    };
+    let mut index = 0;
+    let mut restart = 0;
+    while index < xcount * ycount {
+        if interval != 0 && index != 0 && index % interval == 0 {
+            if b.pos >= data.len() || data[b.pos] != 255 {
+                return false;
+            }
+            while b.pos < data.len() && data[b.pos] == 255 {
+                b.pos += 1;
+            }
+            if b.pos >= data.len() || data[b.pos] != 208 + restart {
+                return false;
+            }
+            b.pos += 1;
+            restart = (restart + 1) % 8;
+            b.acc = 0;
+            b.available = 0;
+            scan.remaining = 0;
+            i = 0;
+            while i < parts.len() {
+                parts[i].delta = 0;
+                i += 1;
+            }
+        }
+        i = 0;
+        while i < n {
+            let part = &mut parts[which[i]];
+            let w = if n == 1 { 1 } else { part.h };
+            let h = if n == 1 { 1 } else { part.v };
+            let mut j = 0;
+            while j < w * h {
+                let col = (index % xcount) * w + j % w;
+                let row = (index / xcount) * h + j / w;
+                let off = (row * part.pitch + col) * 64;
+                if off + 64 > part.coeffs.len()
+                    || !block(data, &mut b, part, off, tables, &mut scan)
+                {
+                    return false;
+                }
+                j += 1;
+            }
+            i += 1;
+        }
+        index += 1;
+    }
+    *pos = b.pos;
+    true
+}
+
+fn clamp(v: f64) -> u8 {
+    if v <= 0.0 {
+        0
+    } else if v >= 255.0 {
+        255
+    } else {
+        (v + 0.5) as u8
+    }
+}
+
+// Scaled 8-point cosine basis in Q13. Two guard bits remain after
+// the column pass. The row pass absorbs the final normalization by 8.
+const BASIS: [i64; 64] = [
+    8192, 11363, 10703, 9633, 8192, 6436, 4433, 2260, 8192, 9633, 4433, -2260, -8192, -11363,
+    -10703, -6436, 8192, 6436, -4433, -11363, -8192, 2260, 10703, 9633, 8192, 2260, -10703, -6436,
+    8192, 9633, -4433, -11363, 8192, -2260, -10703, 6436, 8192, -9633, -4433, 11363, 8192, -6436,
+    -4433, 11363, -8192, -2260, 10703, -9633, 8192, -9633, 4433, 2260, -8192, 11363, -10703, 6436,
+    8192, -11363, 10703, -9633, 8192, -6436, 4433, -2260,
+];
+fn idct(c: &mut Component, table: &[usize]) -> bool {
+    let mut i = 0;
+    let mut work = [0i64; 64];
+    let stride = c.pitch * 8;
+    c.pixels.resize(c.coeffs.len(), 0u8);
+    while i < c.coeffs.len() / 64 {
+        let base = 8 * (i % c.pitch) + 8 * stride * (i / c.pitch);
+        let block = &c.coeffs[64 * i..64 * i + 64];
+        let mut x = 0;
+        while x < 8 {
+            let mut last = 8;
+            while last > 1 && block[8 * (last - 1) + x] == 0 {
+                last -= 1;
+            }
+            let mut y = 0;
+            while y < 8 {
+                let mut sum = 0i64;
+                let mut k = 0;
+                while k < last {
+                    let pos = k * 8 + x;
+                    let value = block[pos] as i64 * table[pos] as i64;
+                    if value < -134217728 || value > 134217728 {
+                        return false;
+                    }
+                    sum += value * BASIS[y * 8 + k];
+                    k += 1;
+                }
+                work[8 * y + x] = (sum + 1024) >> 11;
+                y += 1;
+            }
+            x += 1;
+        }
+        let mut y = 0;
+        while y < 8 {
+            let mut last = 8;
+            while last > 1 && work[8 * y + last - 1] == 0 {
+                last -= 1;
+            }
+            x = 0;
+            while x < 8 {
+                let mut sum = 0i64;
+                let mut k = 0;
+                while k < last {
+                    sum += work[8 * y + k] * BASIS[8 * x + k];
+                    k += 1;
+                }
+                let value = 128 + ((sum + 131072) >> 18);
+                c.pixels[base + y * stride + x] = if value < 0 {
+                    0
+                } else if value > 255 {
+                    255
+                } else {
+                    value as u8
+                };
+                x += 1;
+            }
+            y += 1;
+        }
+        i += 1;
+    }
+    c.coeffs = Vec::new();
+    true
+}
+
+fn sample(c: &Component, x: usize, y: usize, hs: usize, vs: usize) -> i32 {
+    let stride = 8 * c.pitch;
+    if c.h == hs && c.v == vs {
+        return c.pixels[y * stride + x] as i32;
+    }
+    let u = (2 * x + 1) * c.h + hs;
+    let v = (2 * y + 1) * c.v + vs;
+    let w = hs * 2;
+    let h = vs * 2;
+    let du = u % w;
+    let dv = v % h;
+    let x0 = if u < w { 0 } else { u / w - 1 };
+    let x1 = if u / w >= c.width { c.width - 1 } else { u / w };
+    let y0 = if v < h { 0 } else { v / h - 1 };
+    let y1 = if v / h >= c.height {
+        c.height - 1
+    } else {
+        v / h
+    };
+    let a =
+        (w - du) * c.pixels[stride * y0 + x0] as usize + du * c.pixels[stride * y0 + x1] as usize;
+    let b =
+        (w - du) * c.pixels[stride * y1 + x0] as usize + du * c.pixels[stride * y1 + x1] as usize;
+    let bias = if (x % 2 == 0) == (c.v != vs) {
+        w * h / 2
+    } else {
+        w * h / 2 - 1
+    };
+    (((h - dv) * a + dv * b + bias) / (w * h)) as i32
+}
+
+fn output(parts: &[Component], w: usize, h: usize, hs: usize, vs: usize, adobe: usize) {
+    let mut row = vec![255u8; w * 4];
+    let rgb = parts.len() == 3 && (adobe == 0 || parts[0].id == 82);
+    send(b"JPG0");
+    send(&(w as u32).to_le_bytes());
+    send(&(h as u32).to_le_bytes());
+    send(&1u32.to_le_bytes());
+    send(&0u32.to_le_bytes());
+    let mut y = 0;
+    while y < h {
+        let mut x = 0;
+        while x < w {
+            let l = sample(&parts[0], x, y, hs, vs);
+            let mut r = l;
+            let mut g = l;
+            let mut b = l;
+            if parts.len() > 1 {
+                let cb = sample(&parts[1], x, y, hs, vs);
+                let cr = sample(&parts[2], x, y, hs, vs);
+                if rgb || (parts.len() == 4 && adobe != 2) {
+                    g = cb;
+                    b = cr;
+                } else {
+                    let u = (cb - 128) as f64;
+                    let v = (cr - 128) as f64;
+                    r = clamp(l as f64 + 1.402 * v) as i32;
+                    g = clamp(l as f64 - 0.344136 * u - 0.714136 * v) as i32;
+                    b = clamp(l as f64 + 1.772 * u) as i32;
+                }
+                if parts.len() == 4 {
+                    let k = sample(&parts[3], x, y, hs, vs);
+                    if adobe == 2 {
+                        r = 255 - r;
+                        g = 255 - g;
+                        b = 255 - b;
+                    }
+                    r = (r * k + 127) / 255;
+                    g = (g * k + 127) / 255;
+                    b = (b * k + 127) / 255;
+                }
+            }
+            row[4 * x] = r as u8;
+            row[4 * x + 1] = g as u8;
+            row[4 * x + 2] = b as u8;
+            x += 1;
+        }
+        send(&row);
+        y += 1;
+    }
+}
+
+pub fn decode(data: &[u8]) -> bool {
+    if data.len() < 12 || data[1] != 216 {
+        return false;
+    }
+    let mut tables = Vec::new();
+    let mut quant = [0usize; 256];
+    let mut parts = Vec::new();
+    let mut pos = 2;
+    let mut w = 0;
+    let mut h = 0;
+    let mut hs = 1;
+    let mut vs = 1;
+    let mut cols = 0;
+    let mut rows = 0;
+    let mut interval = 0;
+    let mut scans = 0;
+    let mut progressive = false;
+    let mut adobe = 3;
+    let mut i = 0;
+    while i < 8 {
+        tables.push(Codes {
+            count: [0; 16],
+            symbols: [0; 256],
+        });
+        i += 1;
+    }
+    while pos < data.len() {
+        if data[pos] != 255 {
+            return false;
+        }
+        while pos < data.len() && data[pos] == 255 {
+            pos += 1;
+        }
+        if pos >= data.len() {
+            return false;
+        }
+        let marker = data[pos];
+        pos += 1;
+        if marker == 217 {
+            if scans == 0 {
+                return false;
+            }
+            i = 0;
+            while i < parts.len() {
+                let part: &mut Component = &mut parts[i];
+                let base = part.qt * 64;
+                if quant[base] == 0 {
+                    return false;
+                }
+                if !idct(part, &quant[base..base + 64]) {
+                    return false;
+                }
+                i += 1;
+            }
+            output(&parts, w, h, hs, vs, adobe);
+            return true;
+        }
+        if pos + 2 > data.len() {
+            return false;
+        }
+        let size = be(data, pos);
+        if size < 2 || size > data.len() - pos {
+            return false;
+        }
+        let start = pos + 2;
+        pos += size;
+        let mut at = start;
+        if marker == 219 {
+            while at < pos {
+                let spec = data[at] as usize;
+                at += 1;
+                let bytes = 1 + (spec >> 4);
+                let id = spec & 15;
+                if id > 3 || bytes > 2 || at + 64 * bytes > pos {
+                    return false;
+                }
+                i = 0;
+                while i < 64 {
+                    let value = if bytes == 1 {
+                        data[at] as usize
+                    } else {
+                        be(data, at)
+                    };
+                    if value == 0 {
+                        return false;
+                    }
+                    quant[64 * id + ORDER[i]] = value;
+                    at += bytes;
+                    i += 1;
+                }
+            }
+        } else if marker == 196 {
+            while at < pos {
+                let spec = data[at] as usize;
+                at += 1;
+                if at + 16 > pos || spec >> 4 > 1 || spec & 15 > 3 {
+                    return false;
+                }
+                let table = &mut tables[(spec >> 4) * 4 + (spec & 15)];
+                let mut total = 0;
+                let mut room = 1;
+                i = 0;
+                while i < 16 {
+                    let num = data[at + i] as usize;
+                    room *= 2;
+                    if num > room {
+                        return false;
+                    }
+                    room -= num;
+                    table.count[i] = num;
+                    total += num;
+                    i += 1;
+                }
+                at += 16;
+                if total == 0 || total > 256 || at + total > pos {
+                    return false;
+                }
+                table.symbols[..total].copy_from_slice(&data[at..at + total]);
+                at += total;
+            }
+        } else if marker == 192 || marker == 193 || marker == 194 {
+            if !parts.is_empty() || start + 6 > pos || data[start] != 8 {
+                return false;
+            }
+            progressive = marker == 194;
+            h = be(data, start + 1);
+            w = be(data, start + 3);
+            let n = data[start + 5] as usize;
+            if w == 0
+                || h == 0
+                || w > 8192
+                || h > 8192
+                || !(n == 1 || n == 3 || n == 4)
+                || start + 6 + 3 * n != pos
+            {
+                return false;
+            }
+            at += 6;
+            i = 0;
+            while i < n {
+                let ss = data[at + 1] as usize;
+                let x = ss >> 4;
+                let y = ss & 15;
+                let qt = data[at + 2] as usize;
+                if x == 0 || y == 0 || x > 4 || y > 4 || qt > 3 {
+                    return false;
+                }
+                if x > hs {
+                    hs = x;
+                }
+                if y > vs {
+                    vs = y;
+                }
+                parts.push(Component {
+                    id: data[at],
+                    h: x,
+                    v: y,
+                    qt,
+                    dc: 0,
+                    ac: 0,
+                    width: 0,
+                    height: 0,
+                    pitch: 0,
+                    delta: 0,
+                    coeffs: Vec::new(),
+                    pixels: Vec::new(),
+                });
+                at += 3;
+                i += 1;
+            }
+            cols = (w + hs * 8 - 1) / (hs * 8);
+            rows = (h + vs * 8 - 1) / (vs * 8);
+            let mut total = 0;
+            i = 0;
+            while i < n {
+                let part = &mut parts[i];
+                part.width = (w * part.h + hs - 1) / hs;
+                part.height = (h * part.v + vs - 1) / vs;
+                part.pitch = cols * part.h;
+                let len = part.pitch * rows * part.v * 64;
+                total += len;
+                if total > 67108864 {
+                    return false;
+                }
+                part.coeffs.resize(len, 0);
+                i += 1;
+            }
+        } else if marker == 221 {
+            if size != 4 {
+                return false;
+            }
+            interval = be(data, start);
+        } else if marker == 238
+            && size >= 14
+            && be(data, start) == 0x4164
+            && be(data, start + 2) == 0x6f62
+            && data[start + 4] == 101
+        {
+            adobe = data[start + 11] as usize;
+        } else if marker == 218 {
+            if parts.is_empty() || scans >= 512 {
+                return false;
+            }
+            scans += 1;
+            if !entropy(
+                data,
+                &mut pos,
+                start,
+                &mut parts,
+                &tables,
+                cols,
+                rows,
+                interval,
+                progressive,
+            ) {
+                return false;
+            }
+        } else if marker < 224 && marker != 220 {
+            return false;
+        }
+    }
+    false
+}

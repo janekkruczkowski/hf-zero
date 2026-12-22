@@ -1,0 +1,280 @@
+#![dialect(Rust)]
+use crate::send;
+
+fn le(data: &[u8], i: usize) -> usize {
+    data[i] as usize + 256 * data[i + 1] as usize
+}
+
+fn blocks(data: &[u8], pos: &mut usize, out: &mut Vec<u8>) -> bool {
+    while *pos < data.len() {
+        let n = data[*pos] as usize;
+        *pos += 1;
+        if n == 0 {
+            return true;
+        }
+        if n > data.len() - *pos {
+            return false;
+        }
+        let k = out.len();
+        out.resize(k + n, 0u8);
+        out[k..].copy_from_slice(&data[*pos..*pos + n]);
+        *pos += n;
+    }
+    false
+}
+
+// A clear code resets the number of bits and dictionary in constant time.
+// Each new entry points to an earlier prefix and appends one palette index.
+fn expand(input: &[u8], min: usize, output: &mut [u8]) -> bool {
+    if min == 0 || min > 8 {
+        return false;
+    }
+    let clear = 1usize << min;
+    let mut bits = min + 1;
+    let mut next = clear + 2;
+    let mut cursor = 0;
+    let mut previous = 4096;
+    let mut first = 0;
+    let mut written = 0;
+    let mut prefix = [0u16; 4096];
+    let mut suffix = [0u8; 4096];
+    let mut reverse = [0u8; 4097];
+    while cursor + bits <= 8 * input.len() {
+        let p = cursor / 8;
+        let mut chunk = input[p] as usize;
+        if p + 1 < input.len() {
+            chunk += 256 * input[p + 1] as usize;
+        }
+        if p + 2 < input.len() {
+            chunk += 65536 * input[p + 2] as usize;
+        }
+        let code = (chunk >> (cursor % 8)) & ((1usize << bits) - 1);
+        cursor += bits;
+        if code == clear {
+            previous = 4096;
+            bits = min + 1;
+            next = clear + 2;
+        } else if code == clear + 1 {
+            return written == output.len();
+        } else {
+            if code > next || (code == next && previous == 4096) {
+                return false;
+            }
+            let mut n = 0;
+            let mut at = code;
+            if at == next {
+                reverse[n] = first;
+                n += 1;
+                at = previous;
+            }
+            while at >= clear {
+                if at >= next || at <= clear + 1 || n >= 4096 {
+                    return false;
+                }
+                reverse[n] = suffix[at];
+                n += 1;
+                at = prefix[at] as usize;
+            }
+            first = at as u8;
+            if written + n >= output.len() {
+                return false;
+            }
+            output[written] = first;
+            written += 1;
+            while n > 0 {
+                n -= 1;
+                output[written] = reverse[n];
+                written += 1;
+            }
+            if previous != 4096 && next < 4096 {
+                prefix[next] = previous as u16;
+                suffix[next] = first;
+                next += 1;
+                if next >= (1usize << bits) && bits < 12 {
+                    bits += 1;
+                }
+            }
+            previous = code;
+        }
+    }
+    false
+}
+
+fn fill(pixels: &mut [u8], stride: usize, x: usize, y: usize, w: usize, h: usize, bg: &[u8]) {
+    let mut row = 0;
+    while row < h {
+        let mut i = ((y + row) * stride + x) * 4;
+        let end = i + w * 4;
+        while i < end {
+            pixels[i..i + 4].copy_from_slice(bg);
+            i += 4;
+        }
+        row += 1;
+    }
+}
+
+pub fn decode(data: &[u8]) -> bool {
+    if data.len() < 14
+        || data[1] != 73
+        || data[2] != 70
+        || data[3] != 56
+        || !(data[4] == 55 || data[4] == 57)
+        || data[5] != 97
+    {
+        return false;
+    }
+    let w = le(data, 6);
+    let h = le(data, 8);
+    if w == 0 || h == 0 || w > 8192 || h > 8192 {
+        return false;
+    }
+    let colors = if data[10] & 128 != 0 {
+        2usize << (data[10] & 7)
+    } else {
+        0
+    };
+    let mut pos = 13 + 3 * colors;
+    if pos > data.len() {
+        return false;
+    }
+    let mut bg = [0u8; 4];
+    let background = data[11] as usize;
+    if background < colors {
+        bg[..3].copy_from_slice(&data[13 + 3 * background..16 + 3 * background]);
+        bg[3] = 255;
+    }
+    let stride = w * h * 4;
+    let mut canvas = vec![0u8; stride];
+    let mut backup = Vec::new();
+    let mut output = Vec::new();
+    let mut delay = 0usize;
+    let mut disposal = 0;
+    let mut transparent = 256usize;
+    let mut count = 0usize;
+    while pos < data.len() {
+        let tag = data[pos];
+        pos += 1;
+        if tag == 59 {
+            if count == 0 {
+                return false;
+            }
+            send(b"GIF0");
+            send(&(w as u32).to_le_bytes());
+            send(&(h as u32).to_le_bytes());
+            send(&(count as u32).to_le_bytes());
+            send(&output);
+            return true;
+        }
+        if tag == 33 {
+            if pos >= data.len() {
+                return false;
+            }
+            let label = data[pos];
+            pos += 1;
+            if label == 249 {
+                if pos + 6 > data.len() || data[pos] != 4 || data[pos + 5] != 0 {
+                    return false;
+                }
+                let flags = data[pos + 1];
+                disposal = (flags >> 2) & 7;
+                delay = le(data, pos + 2);
+                transparent = if flags & 1 != 0 {
+                    data[pos + 4] as usize
+                } else {
+                    256
+                };
+                pos += 6;
+            } else if !blocks(data, &mut pos, &mut Vec::new()) {
+                return false;
+            }
+        } else if tag == 44 {
+            if pos + 9 > data.len() || output.len() + stride + 8 > 268435400 || count >= 65536 {
+                return false;
+            }
+            let x = le(data, pos);
+            let y = le(data, pos + 2);
+            let width = le(data, pos + 4);
+            let height = le(data, pos + 6);
+            let flags = data[pos + 8];
+            pos += 9;
+            if width == 0 || height == 0 || x + width > w || y + height > h {
+                return false;
+            }
+            let mut table = 13;
+            let mut length = colors;
+            if flags & 128 != 0 {
+                table = pos;
+                length = 2usize << (flags & 7);
+                pos += 3 * length;
+            }
+            if length == 0 || pos >= data.len() {
+                return false;
+            }
+            let min = data[pos] as usize;
+            pos += 1;
+            let mut encoded = Vec::new();
+            if !blocks(data, &mut pos, &mut encoded) {
+                return false;
+            }
+            let mut pixels = vec![0u8; width * height];
+            if !expand(&encoded, min, &mut pixels) {
+                return false;
+            }
+            if count == 0 && transparent == 256 {
+                fill(&mut canvas, w, 0, 0, w, h, &bg);
+            }
+            if disposal == 3 {
+                backup.resize(stride, 0u8);
+                backup.copy_from_slice(&canvas);
+            }
+            let mut source = 0;
+            let starts = [0usize, 4, 2, 1, 0];
+            let steps = [8usize, 8, 4, 2, 1];
+            let mut pass = if flags & 64 != 0 { 0 } else { 4 };
+            let last = if pass == 4 { 5 } else { 4 };
+            while pass < last {
+                let mut row = starts[pass];
+                while row < height {
+                    let mut col = 0;
+                    while col < width {
+                        let index = pixels[source] as usize;
+                        source += 1;
+                        if index != transparent {
+                            if index >= length {
+                                return false;
+                            }
+                            let i = 4 * ((y + row) * w + x + col);
+                            let j = table + index * 3;
+                            canvas[i..i + 3].copy_from_slice(&data[j..j + 3]);
+                            canvas[i + 3] = 255;
+                        }
+                        col += 1;
+                    }
+                    row += steps[pass];
+                }
+                pass += 1;
+            }
+            let k = output.len();
+            output.resize(k + 8 + stride, 0u8);
+            output[k..k + 4].copy_from_slice(&(delay as u32).to_le_bytes());
+            output[k + 4..k + 8].copy_from_slice(&(disposal as u32).to_le_bytes());
+            output[k + 8..].copy_from_slice(&canvas);
+            if disposal == 2 {
+                if transparent < 256 {
+                    fill(&mut canvas, w, x, y, width, height, &[0u8; 4]);
+                } else {
+                    fill(&mut canvas, w, x, y, width, height, &bg);
+                }
+            } else if disposal == 3 {
+                canvas.copy_from_slice(&backup);
+            }
+            transparent = 256;
+            disposal = 0;
+            delay = 0;
+            count += 1;
+        } else {
+            return false;
+        }
+    }
+    false
+}

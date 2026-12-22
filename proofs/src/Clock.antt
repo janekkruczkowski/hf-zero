@@ -1,0 +1,42 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌, ◌/◌
+from native.Nat use mod-lt
+from std.Path use ◌≡◌
+
+abbrev pub local : ℕ → ℕ → ℕ
+local start t = t - start
+
+pub before : (start t : ℕ) → t < start → local start t ≡ 0
+before start t h = omega
+pub clip_window : (start t len : ℕ) → start ≤ t → t < start + len → local start t < len
+clip_window start t len hs he = omega
+pub project_time : (start t : ℕ) → start ≤ t → start + local start t ≡ t
+project_time start t h = omega
+pub exclusive_end : (start len : ℕ) → local start (start + len) ≡ len
+exclusive_end start len = omega
+pub nested_time : (parent child t : ℕ) → local child (local parent t) ≡ local (parent + child) t
+nested_time parent child t = omega
+
+abbrev pub reverse : ℕ → ℕ → ℕ
+reverse n i = n - 1 - i
+pub reverse_valid : (n i : ℕ) → i < n → reverse n i < n
+reverse_valid n i h = omega
+pub reverse_twice : (n i : ℕ) → i < n → reverse n (reverse n i) ≡ i
+reverse_twice n i h = omega
+pub repeat_valid : (i n : ℕ) → 0 < n → i % n < n
+repeat_valid i n h = mod-lt i h
+
+-- Nearest sample at the *absolute* NTSC frame boundary, at 48 kHz.
+abbrev pub boundary : ℕ → ℕ
+boundary n = (n * 8008 + 2) / 5
+pub nearest : (n : ℕ) → (boundary n * 5 ≤ n * 8008 + 2) × (n * 8008 ≤ boundary n * 5 + 2)
+nearest n = (omega, omega)
+pub stride_min : (n : ℕ) → 1601 ≤ boundary (n + 1) - boundary n
+stride_min n = omega
+pub stride_max : (n : ℕ) → boundary (n + 1) - boundary n ≤ 1602
+stride_max n = omega
+pub period : (n : ℕ) → boundary (n + 5) ≡ boundary n + 8008
+period n = omega
+pub join : (a b c : ℕ) → a ≤ b → b ≤ c → boundary b - boundary a + (boundary c - boundary b) ≡ boundary c - boundary a
+join a b c hab hbc = omega
+pub hour_boundary : boundary 108000 ≡ 172972800
+hour_boundary = omega

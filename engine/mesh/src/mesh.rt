@@ -1,0 +1,351 @@
+#![dialect(Rust)]
+
+// HF3D streams projected triangles and changed textures. The depth buffer,
+// sample grid, texture table and resolved frame persist between requests.
+use crate::{receive, send};
+
+struct Texture {
+    width: usize,
+    height: usize,
+    pixels: Vec<u8>,
+}
+
+fn word() -> u32 {
+    let mut data = [0u8; 4];
+    receive(&mut data);
+    u32::from_le_bytes(data)
+}
+
+fn dimension() -> usize {
+    let v = word() as usize;
+    assert!(v > 0 && v <= 8192);
+    v
+}
+
+fn lo(a: f32, b: f32) -> f32 {
+    if a < b {
+        a
+    } else {
+        b
+    }
+}
+fn hi(a: f32, b: f32) -> f32 {
+    if a > b {
+        a
+    } else {
+        b
+    }
+}
+fn unit(x: f32) -> f32 {
+    lo(1.0, hi(0.0, x))
+}
+fn tap(i: i32, n: usize, clamp: bool) -> usize {
+    if i >= 0 && (i as usize) < n {
+        return i as usize;
+    }
+    if clamp {
+        if i < 0 {
+            0
+        } else {
+            n - 1
+        }
+    } else {
+        let d = n as i32;
+        (((i % d) + d) % d) as usize
+    }
+}
+fn fraction(v: f32) -> i32 {
+    let base = v as i32;
+    if (base as f32) > v {
+        base - 1
+    } else {
+        base
+    }
+}
+
+fn sample(map: &Texture, u: f32, v: f32, flags: usize, result: &mut [f32]) {
+    let x = lo(1.0e8, hi(-1.0e8, u * map.width as f32 - 0.5));
+    let y = lo(1.0e8, hi(-1.0e8, v * map.height as f32 - 0.5));
+    let xx = fraction(x);
+    let yy = fraction(y);
+    let dx = x - xx as f32;
+    let dy = y - yy as f32;
+    let x0 = tap(xx, map.width, (flags & 4) != 0);
+    let x1 = tap(xx + 1, map.width, (flags & 4) != 0);
+    let y0 = tap(yy, map.height, (flags & 8) != 0) * map.width;
+    let y1 = tap(yy + 1, map.height, (flags & 8) != 0) * map.width;
+    let mut c = 0;
+    while c < 4 {
+        let a = map.pixels[(y0 + x0) * 4 + c] as f32;
+        let b = map.pixels[(y0 + x1) * 4 + c] as f32;
+        let d = map.pixels[(y1 + x0) * 4 + c] as f32;
+        let e = map.pixels[(y1 + x1) * 4 + c] as f32;
+        let p = a + (b - a) * dx;
+        result[c] = (p + ((d + (e - d) * dx) - p) * dy) / 255.0;
+        c += 1;
+    }
+}
+
+// Each vertex holds x, y, reciprocal depth, u, v, linear diffuse RGB,
+// additive RGB, light-space xyz and alpha. Triangle header is 3 floats.
+fn interp(t: &[f32], i: usize, a: f32, b: f32, c: f32) -> f32 {
+    t[i + 3] * a + t[i + 18] * b + t[i + 33] * c
+}
+
+struct View {
+    width: usize,
+    height: usize,
+    rgba: Vec<u8>,
+    depth: Vec<f32>,
+    shadow: Vec<f32>,
+    size: usize,
+    bias: f32,
+    gamma: Vec<u8>,
+}
+
+fn visibility(view: &View, t: &[f32], a: f32, b: f32, c: f32) -> f32 {
+    if view.size == 0 {
+        return 1.0;
+    }
+    let x = interp(t, 11, a, b, c);
+    let y = interp(t, 12, a, b, c);
+    let z = interp(t, 13, a, b, c);
+    if x < 0.0 || y < 0.0 || x >= view.size as f32 || y >= view.size as f32 {
+        return 1.0;
+    }
+    let mut sum = 0.0;
+    let mut i = 0;
+    while i < 4 {
+        let u = tap((x + (i % 2) as f32 - 0.5) as i32, view.size, true);
+        let v = tap((y + (i / 2) as f32 - 0.5) as i32, view.size, true);
+        if z - view.bias <= view.shadow[v * view.size + u] {
+            sum += 0.25;
+        }
+        i += 1;
+    }
+    0.18 + 0.82 * sum
+}
+
+fn shade(view: &mut View, maps: &[Texture], t: &[f32], p: usize, a: f32, b: f32, c: f32) {
+    let q = interp(t, 2, a, b, c);
+    if q <= 0.0 || q <= view.depth[p] {
+        return;
+    }
+    let x = a * t[5] / q;
+    let y = b * t[20] / q;
+    let z = c * t[35] / q;
+    let slot = t[0] as usize;
+    let flags = t[1] as usize;
+    let mode = flags & 3;
+    let mut texel = [1.0f32; 4];
+    if slot > 0 {
+        sample(
+            &maps[slot - 1],
+            interp(t, 3, x, y, z),
+            interp(t, 4, x, y, z),
+            flags,
+            &mut texel,
+        );
+    }
+    let alpha = texel[3] * unit(interp(t, 14, x, y, z));
+    if mode == 1 && alpha < t[2] {
+        return;
+    }
+    if mode != 2 {
+        view.depth[p] = q;
+    }
+    let opacity = if mode == 2 { alpha } else { 1.0 };
+    let shade = visibility(view, t, x, y, z);
+    let dst = p * 4;
+    let mut k = 0;
+    while k < 3 {
+        let light = interp(t, 5 + k, x, y, z);
+        let add = interp(t, 8 + k, x, y, z);
+        let tex = texel[k];
+        let linear = if tex < 0.04045 {
+            tex / 12.92
+        } else {
+            // Cubic sRGB transfer approximation on the filtered channel.
+            tex * (tex * (tex * 0.305306 + 0.682171) + 0.012523)
+        };
+        let value = unit(linear * light * shade + add);
+        let rgb = view.gamma[(value * 8192.0 + 0.5) as usize] as f32;
+        view.rgba[dst + k] =
+            (rgb * opacity + (view.rgba[dst + k] as f32) * (1.0 - opacity) + 0.5) as u8;
+        k += 1;
+    }
+    view.rgba[dst + 3] =
+        (255.0 * opacity + (view.rgba[dst + 3] as f32) * (1.0 - opacity) + 0.5) as u8;
+}
+
+fn triangle(view: &mut View, maps: &[Texture], t: &[f32], shadow: bool) {
+    let base = if shadow { 14 } else { 3 };
+    let w = if shadow { view.size } else { view.width };
+    let h = if shadow { view.size } else { view.height };
+    let x0 = t[base];
+    let y0 = t[base + 1];
+    let x1 = t[base + 15];
+    let y1 = t[base + 16];
+    let x2 = t[base + 30];
+    let y2 = t[base + 31];
+    let det = (x1 - x0) * (y2 - y0) - (y1 - y0) * (x2 - x0);
+    if det > -0.000001 && det < 0.000001 {
+        return;
+    }
+    let left = hi(0.0, lo(x0, lo(x1, x2))) as usize;
+    let right = lo(w as f32, hi(x0, hi(x1, x2)) + 1.0) as usize;
+    let mut row = hi(0.0, lo(y0, lo(y1, y2))) as usize;
+    let bottom = lo(h as f32, hi(y0, hi(y1, y2)) + 1.0) as usize;
+    let inv = 1.0 / det;
+    while row < bottom {
+        let v = row as f32 + 0.5 - y0;
+        let mut col = left;
+        while col < right {
+            let u = col as f32 + 0.5 - x0;
+            let b = (u * (y2 - y0) - v * (x2 - x0)) * inv;
+            let c = ((x1 - x0) * v - (y1 - y0) * u) * inv;
+            let a = 1.0 - b - c;
+            if a >= -0.000001 && b >= -0.000001 && c >= -0.000001 {
+                let p = w * row + col;
+                if shadow {
+                    let z = interp(t, 13, a, b, c);
+                    if z < view.shadow[p] {
+                        view.shadow[p] = z;
+                    }
+                } else {
+                    shade(view, maps, t, p, a, b, c);
+                }
+            }
+            col += 1;
+        }
+        row += 1;
+    }
+}
+
+fn resolve(view: &View, samples: usize, result: &mut [u8]) {
+    let count = samples * samples;
+    let width = view.width / samples;
+    let mut p = 0;
+    while p < result.len() / 4 {
+        let first = samples * ((p / width) * view.width + p % width);
+        let mut rgba = [0usize; 4];
+        let mut i = 0;
+        while i < count {
+            let src = (first + (i / samples) * view.width + i % samples) * 4;
+            let mut k = 0;
+            while k < 4 {
+                rgba[k] += view.rgba[src + k] as usize;
+                k += 1;
+            }
+            i += 1;
+        }
+        if rgba[3] > 0 {
+            let mut k = 0;
+            while k < 3 {
+                result[4 * p + k] = ((rgba[k] * 255 + rgba[3] / 2) / rgba[3]) as u8;
+                k += 1;
+            }
+        } else {
+            result[4 * p..4 * p + 3].fill(0);
+        }
+        result[4 * p + 3] = ((rgba[3] + count / 2) / count) as u8;
+        p += 1;
+    }
+}
+
+pub fn render() {
+    assert!(word() == 0x44334648);
+    let width = dimension();
+    let height = dimension();
+    let samples = word() as usize;
+    assert!(samples == 1 || samples == 2);
+    let pixels = width * height * samples * samples;
+    assert!(pixels <= 33554432);
+    let mut gamma = vec![0u8; 8193];
+    receive(&mut gamma);
+    let mut view = View {
+        width: width * samples,
+        height: height * samples,
+        rgba: vec![0u8; pixels * 4],
+        depth: vec![0.0f32; pixels],
+        shadow: Vec::new(),
+        size: 0,
+        bias: 0.0,
+        gamma,
+    };
+    let mut result = vec![0u8; width * height * 4];
+    let mut maps: Vec<Texture> = Vec::new();
+    let mut used = 0usize;
+    loop {
+        let op = word();
+        if op == 0 {
+            return;
+        }
+        if op == 1 {
+            let id = word() as usize;
+            let w = dimension();
+            let h = dimension();
+            assert!(id > 0 && id <= maps.len() + 1 && id <= 4096);
+            if id == maps.len() + 1 {
+                used += 4 * w * h;
+                assert!(used <= 268435456);
+                maps.push(Texture {
+                    width: w,
+                    height: h,
+                    pixels: vec![0u8; 4 * w * h],
+                });
+            }
+            let tex = &mut maps[id - 1];
+            assert!(tex.width == w && tex.height == h);
+            receive(&mut tex.pixels);
+        } else {
+            assert!(op == 2);
+            let count = word() as usize;
+            let size = word() as usize;
+            assert!(count <= 524288 && size <= 4096);
+            let clear = word().to_le_bytes();
+            view.size = size;
+            view.bias = f32::from_bits(word());
+            view.shadow.resize(size * size, 1.0e20);
+            view.shadow.fill(1.0e20);
+            view.depth.fill(0.0);
+            let mut p = 0;
+            while p < pixels {
+                view.rgba[4 * p..4 * p + 4].copy_from_slice(&clear);
+                p += 1;
+            }
+            let mut triangles = vec![0.0f32; count * 48];
+            let mut chunk = [0u8; 12288];
+            let mut at = 0;
+            while at < triangles.len() {
+                let mut n = triangles.len() - at;
+                if n > 3072 {
+                    n = 3072;
+                }
+                receive(&mut chunk[0..n * 4]);
+                let mut i = 0;
+                while i < n {
+                    let j = 4 * i;
+                    let bytes = [chunk[j], chunk[j + 1], chunk[j + 2], chunk[j + 3]];
+                    triangles[at + i] = f32::from_bits(u32::from_le_bytes(bytes));
+                    i += 1;
+                }
+                at += n;
+            }
+            let mut i = 0;
+            if size > 0 {
+                while i < count {
+                    triangle(&mut view, &maps, &triangles[48 * i..48 * i + 48], true);
+                    i += 1;
+                }
+            }
+            i = 0;
+            while i < count {
+                triangle(&mut view, &maps, &triangles[48 * i..48 * i + 48], false);
+                i += 1;
+            }
+            resolve(&view, samples, &mut result);
+            send(&result);
+        }
+    }
+}

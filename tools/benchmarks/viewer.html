@@ -1,0 +1,1593 @@
+<!doctype html>
+<html lang="pl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="dark" />
+    <title>HF Zero · Porównanie renderów</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        --ink: #f6f7f0;
+        --soft: #abb6ae;
+        --line: #36423e;
+        --lime: #c0fb57;
+        --jade: #86dbca;
+        --base: #101613;
+        --paper: #f3f4ee;
+        --dark: #17211d;
+        --warn: #ffaf83;
+        --mono: ui-monospace, SFMono-Regular, Consolas, monospace;
+      }
+      body {
+        margin: 0;
+        background: var(--base);
+        color: var(--ink);
+        font:
+          16px/1.49 -apple-system,
+          BlinkMacSystemFont,
+          'Segoe UI',
+          Arial,
+          sans-serif;
+        letter-spacing: -0.013em;
+        -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
+      }
+      a,
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      input,
+      select {
+        min-width: 0;
+      }
+      a {
+        text-underline-offset: 4px;
+      }
+      button,
+      a[download],
+      select {
+        cursor: pointer;
+        transition:
+          background 0.12s,
+          border-color 0.12s;
+      }
+      button,
+      select {
+        background: transparent;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        font-size: 13px;
+        font-weight: 600;
+        padding: 9px 13px;
+      }
+      button:hover,
+      a[download]:hover {
+        border-color: var(--lime);
+      }
+      button:focus-visible,
+      input:focus-visible,
+      select:focus-visible,
+      a:focus-visible {
+        outline: 2px solid #ec8b51;
+        outline-offset: 3px;
+      }
+      button:disabled {
+        opacity: 0.36;
+        cursor: default;
+      }
+      .wrap {
+        width: min(1224px, 92%);
+        margin: 0 auto;
+      }
+      header,
+      .brand,
+      .links,
+      .row,
+      .pair,
+      .seekbar,
+      .actions,
+      .pills,
+      .leg,
+      .ticks,
+      .sectionHead,
+      .numbers,
+      .buy,
+      .method,
+      .piece,
+      .topline {
+        display: flex;
+        align-items: center;
+      }
+      header,
+      .row,
+      .ticks,
+      .topline,
+      .sectionHead,
+      .piece {
+        justify-content: space-between;
+      }
+      header {
+        height: 74px;
+        border-bottom: 1px solid var(--line);
+        gap: 20px;
+      }
+      .brand {
+        font-weight: 770;
+        font-size: 22px;
+        gap: 8px;
+        letter-spacing: -0.055em;
+      }
+      .brand svg {
+        height: 23px;
+        width: 26px;
+        fill: var(--lime);
+      }
+      .eyebrow,
+      .tag,
+      .stamp,
+      small,
+      th {
+        font: 600 11px/1.4 var(--mono);
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+      }
+      .eyebrow,
+      .stamp {
+        color: var(--soft);
+      }
+      .eyebrow {
+        border-left: 1px solid var(--line);
+        padding-left: 17px;
+        margin-left: 10px;
+      }
+      .links {
+        gap: 24px;
+        font-size: 13px;
+      }
+      .links a {
+        text-decoration: none;
+      }
+      .links a:hover {
+        text-decoration: underline;
+      }
+      .links .save {
+        border: 1px solid #64716b;
+        border-radius: 8px;
+        padding: 8px 14px;
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--lime);
+      }
+      .save svg {
+        width: 14px;
+        height: 14px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.75;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure,
+      dl,
+      dd {
+        margin: 0;
+      }
+      h1,
+      h2 {
+        font-weight: 655;
+        letter-spacing: -0.052em;
+        line-height: 1.07;
+        text-wrap: balance;
+      }
+      h1 {
+        font-size: clamp(28px, 3vw, 42px);
+      }
+      h2 {
+        font-size: clamp(28px, 3.3vw, 44px);
+      }
+      h3 {
+        font-size: 20px;
+        letter-spacing: -0.025em;
+        line-height: 1.23;
+      }
+      .topline {
+        padding: 27px 0 23px;
+        align-items: end;
+        gap: 16px;
+      }
+      .stamp {
+        text-align: right;
+        font-size: 12px;
+      }
+      .compare {
+        display: grid;
+        grid-template-columns: 1.27fr 1fr;
+        gap: clamp(32px, 4.2vw, 72px);
+        align-items: start;
+        padding-bottom: 38px;
+      }
+      .pair {
+        gap: 12px;
+        align-items: flex-start;
+        margin-inline: auto;
+        max-width: 100%;
+        width: min(100%, 72vh);
+      }
+      .pair figure {
+        flex: 1;
+        min-width: 0;
+      }
+      .leg {
+        gap: 7px;
+        line-height: 1.3;
+        font-size: 14px;
+        margin-bottom: 9px;
+        font-weight: 650;
+      }
+      .leg small {
+        font-size: 10px;
+        margin-left: auto;
+        color: var(--soft);
+        letter-spacing: 0.02em;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #c2c8c0;
+      }
+      .fast .dot {
+        background: var(--lime);
+      }
+      .screen {
+        position: relative;
+        overflow: hidden;
+        background: black;
+        border-radius: 12px;
+        outline: 1px solid #3b453e;
+        line-height: 0;
+        cursor: zoom-in;
+        touch-action: pan-y;
+        aspect-ratio: var(--aspect, 9/16);
+      }
+      .screen video,
+      .screen canvas {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        transform: scale(var(--mag, 1));
+        transform-origin: var(--x, 50%) var(--y, 50%);
+        transition: transform 0.18s;
+      }
+      .heat .fast video {
+        opacity: 0;
+      }
+      .screen canvas {
+        display: none;
+      }
+      .heat .screen canvas {
+        display: block;
+      }
+      .zoom .screen {
+        cursor: zoom-out;
+        touch-action: none;
+      }
+      .actions {
+        justify-content: space-between;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 14px auto 0;
+      }
+      .actions,
+      .seekbar,
+      .scrub {
+        max-width: min(100%, 72vh);
+      }
+      .scrub {
+        width: 100%;
+        margin-inline: auto;
+      }
+      .actions > div {
+        display: flex;
+        gap: 6px;
+        align-items: center;
+      }
+      button.active,
+      button[aria-pressed='true'] {
+        color: var(--lime);
+        border-color: #89ad58;
+        background: #25321f;
+      }
+      .play {
+        background: var(--lime);
+        color: #111912;
+        font-weight: 720;
+        min-width: 83px;
+      }
+      #play:hover {
+        background: #d3ff91;
+      }
+      .seekbar {
+        gap: 12px;
+        margin: 12px auto 0;
+        font: 500 12px var(--mono);
+        color: var(--soft);
+      }
+      input[type='range'] {
+        width: 100%;
+        height: 5px;
+        accent-color: var(--lime);
+        cursor: pointer;
+        margin: 8px 0;
+      }
+      .icon {
+        padding: 8px 10px;
+        display: flex;
+        align-items: center;
+      }
+      .icon svg {
+        width: 18px;
+        height: 18px;
+        fill: currentColor;
+      }
+      .aside {
+        padding-top: 2px;
+        min-width: 0;
+      }
+      .tag {
+        color: var(--lime);
+        letter-spacing: 0.12em;
+      }
+      .lead {
+        font-size: clamp(50px, 5.3vw, 78px);
+        font-weight: 680;
+        line-height: 1.05;
+        letter-spacing: -0.065em;
+        margin-top: 8px;
+      }
+      .lead em {
+        font-size: 0.53em;
+        font-style: normal;
+        color: var(--lime);
+        letter-spacing: -0.045em;
+        margin-left: 14px;
+      }
+      .lead-note {
+        color: #c6d1c9;
+        font-size: 15px;
+        margin-top: 9px;
+        max-width: 495px;
+        text-wrap: pretty;
+      }
+      .rule {
+        margin: 22px 0;
+        border: 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .frameNo {
+        font-size: 21px;
+        font-weight: 590;
+        letter-spacing: -0.035em;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .frameNo input {
+        font-family: var(--mono);
+        letter-spacing: -0.03em;
+        width: 92px;
+        border: 1px solid #53605a;
+        background: #202923;
+        border-radius: 7px;
+        padding: 5px 8px;
+        font-size: 17px;
+        height: 34px;
+      }
+      .time {
+        color: var(--soft);
+        font: 600 13px var(--mono);
+      }
+      .metrics {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        margin: 18px 0 19px;
+      }
+      .metrics > div + div {
+        padding-left: 17px;
+        border-left: 1px solid var(--line);
+      }
+      dt {
+        font-size: 13px;
+        color: var(--soft);
+        margin-bottom: 2px;
+      }
+      dd {
+        font: 550 clamp(21px, 2.1vw, 30px) / 1.2 var(--mono);
+        letter-spacing: -0.07em;
+      }
+      .pills {
+        background: #222d27;
+        gap: 3px;
+        border-radius: 7px;
+        padding: 3px;
+      }
+      .pills button {
+        border: none;
+        padding: 6px 11px;
+        font-size: 12px;
+        color: #c1cbc4;
+        border-radius: 5px;
+        white-space: nowrap;
+      }
+      .pills button.active {
+        background: #405046;
+        color: #fff;
+      }
+      .row h3 {
+        font-size: 16px;
+      }
+      #chart {
+        position: relative;
+        touch-action: none;
+        cursor: crosshair;
+        margin-top: 12px;
+        height: 119px;
+        user-select: none;
+        overflow: hidden;
+      }
+      #chart svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+      }
+      #chart .mark {
+        position: absolute;
+        font: 11px var(--mono);
+        color: var(--soft);
+        background: var(--base);
+        padding-right: 7px;
+        top: -2px;
+        left: 0;
+      }
+      #chart .low {
+        top: auto;
+        bottom: 0;
+      }
+      #needle {
+        position: absolute;
+        height: 100%;
+        width: 2px;
+        top: 0;
+        background: var(--ink);
+        pointer-events: none;
+      }
+      #needle:before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: -4px;
+        width: 10px;
+        height: 10px;
+        background: var(--ink);
+        clip-path: polygon(0 0, 100% 0, 50% 80%);
+      }
+      .ticks {
+        font: 11px var(--mono);
+        color: var(--soft);
+        margin-top: 5px;
+      }
+      .jumps {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+        margin-top: 15px;
+      }
+      .jumps button {
+        font-weight: 530;
+        font-size: 13px;
+        padding: 7px 10px;
+      }
+      .jumps b {
+        color: var(--warn);
+        font-weight: 580;
+        font-family: var(--mono);
+      }
+      .readout {
+        font-size: 14px;
+        margin: 14px 0 0;
+        color: var(--soft);
+        max-width: 510px;
+        line-height: 1.55;
+      }
+      .readout b {
+        color: var(--ink);
+      }
+      #notice {
+        color: var(--warn);
+        font-size: 14px;
+        margin-top: 10px;
+      }
+      .light {
+        background: var(--paper);
+        color: var(--dark);
+        padding: 56px 0;
+      }
+      .sectionHead {
+        gap: 18px;
+        align-items: start;
+        margin-bottom: 27px;
+      }
+      .light .tag {
+        color: #4d6255;
+        margin-bottom: 12px;
+      }
+      .light .pills {
+        background: #e2e8de;
+      }
+      .light .pills button {
+        color: #47564d;
+        padding: 9px 14px;
+        font-size: 14px;
+      }
+      .light .pills .active {
+        color: white;
+        background: #18251e;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 1.13fr 1fr;
+        gap: 6%;
+        align-items: start;
+      }
+      .piece {
+        gap: 10px;
+        margin: 17px 0 7px;
+        font-size: 15px;
+        font-weight: 640;
+      }
+      .piece span:last-child {
+        font-family: var(--mono);
+      }
+      .gauge {
+        width: 100%;
+        height: 12px;
+        background: #dfe4dc;
+        border-radius: 3px;
+        overflow: hidden;
+      }
+      .gauge i {
+        display: block;
+        height: 100%;
+        background: #77847c;
+        transition: width 0.25s;
+      }
+      .gauge i.gpu {
+        background: #5e990e;
+      }
+      .gauge i.buffered {
+        background: #62ab9d;
+      }
+      .smallnote {
+        margin-top: 17px;
+        color: #516058;
+        font-size: 14px;
+      }
+      .cost {
+        border: 1px solid #c9d1c8;
+        border-radius: 12px;
+        padding: 23px 26px;
+        background: #fff;
+      }
+      .cost input {
+        background: #eff3ea;
+        padding: 7px 10px;
+        font-weight: 600;
+        font-size: 16px;
+        border: 1px solid #cbd4c8;
+        border-radius: 7px;
+        width: 119px;
+      }
+      .cost .row {
+        margin-bottom: 13px;
+        gap: 10px;
+      }
+      .cost .piece {
+        font-weight: 490;
+        border-bottom: 1px solid #e5e9e1;
+        padding-bottom: 10px;
+      }
+      .cost .piece.gain {
+        font-weight: 660;
+        color: #3c6906;
+        border: none;
+        padding-bottom: 0;
+      }
+      details {
+        margin-top: 30px;
+        border-top: 1px solid #c4cdc3;
+        padding-top: 20px;
+      }
+      summary {
+        font-size: 16px;
+        font-weight: 620;
+        cursor: pointer;
+      }
+      .tableWrap {
+        margin: 12px 0;
+        overflow: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        line-height: 1.5;
+        font-size: 14px;
+      }
+      th,
+      td {
+        text-align: right;
+        padding: 10px;
+        border-bottom: 1px solid #d5ddd3;
+        vertical-align: top;
+      }
+      th:first-child,
+      td:first-child {
+        text-align: left;
+        padding-left: 0;
+      }
+      td:last-child {
+        padding-right: 0;
+      }
+      th {
+        font-size: 11px;
+        color: #5c6e60;
+      }
+      .explain {
+        padding: 52px 0 60px;
+      }
+      .method {
+        margin: 27px 0 31px;
+        gap: 34px;
+        align-items: flex-start;
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+      .method p {
+        color: #bac6bd;
+        margin-top: 10px;
+        font-size: 15px;
+      }
+      .method b {
+        color: #f6f9ed;
+      }
+      #notes {
+        max-width: 1000px;
+        color: #c0cbc3;
+        font-size: 15px;
+      }
+      #notes p {
+        padding: 8px 0;
+      }
+      .foot {
+        border-top: 1px solid var(--line);
+        padding-top: 23px;
+        margin-top: 27px;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .foot .links {
+        flex-wrap: wrap;
+        gap: 16px;
+        color: var(--lime);
+      }
+      .foot .links a {
+        text-decoration: underline;
+      }
+      .foot p {
+        font-size: 13px;
+        color: var(--soft);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (min-width: 1001px) and (max-height: 900px) {
+        .pair,
+        .actions,
+        .seekbar,
+        .scrub {
+          max-width: min(100%, 63vh);
+        }
+        .topline {
+          padding: 20px 0;
+        }
+        header {
+          height: 62px;
+        }
+        .compare {
+          grid-template-columns: 1.15fr 1fr;
+          gap: 4%;
+        }
+        .lead {
+          font-size: 58px;
+        }
+        .rule {
+          margin: 16px 0;
+        }
+      }
+      @media (max-width: 1000px) {
+        .compare {
+          grid-template-columns: 1fr;
+          gap: 30px;
+        }
+        .pair,
+        .actions,
+        .seekbar,
+        .scrub {
+          max-width: min(100%, 670px);
+          width: 100%;
+        }
+        .aside {
+          max-width: 670px;
+          width: 100%;
+          margin: auto;
+        }
+        .stamp {
+          font-size: 10px;
+        }
+        .method {
+          grid-template-columns: 1fr 1fr;
+        }
+        .topline {
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 8px;
+        }
+        .columns {
+          gap: 4%;
+        }
+        .cost {
+          padding: 19px;
+        }
+      }
+      @media (max-width: 720px) {
+        header {
+          height: 62px;
+        }
+        .wrap {
+          width: 91%;
+        }
+        .eyebrow,
+        .links .less {
+          display: none;
+        }
+        .brand {
+          font-size: 20px;
+          flex-shrink: 0;
+        }
+        .links {
+          gap: 14px;
+          font-size: 12px;
+        }
+        .links .save {
+          padding: 7px 12px;
+        }
+        .topline {
+          padding: 22px 0;
+        }
+        .stamp {
+          font-size: 10px;
+          text-align: left;
+        }
+        .pair {
+          gap: 7px;
+        }
+        .screen {
+          border-radius: 7px;
+        }
+        .leg {
+          font-size: 13px;
+        }
+        .leg small {
+          display: none;
+        }
+        .lead {
+          font-size: 54px;
+        }
+        .lead-note {
+          font-size: 14px;
+        }
+        .actions {
+          gap: 6px;
+        }
+        .actions > div {
+          gap: 4px;
+        }
+        .actions button {
+          font-size: 12px;
+          padding: 7px 8px;
+        }
+        .actions button.play {
+          min-width: 70px;
+        }
+        .icon svg {
+          width: 15px;
+          height: 15px;
+        }
+        .metrics > div + div {
+          padding-left: 10px;
+        }
+        .metrics dt {
+          font-size: 12px;
+        }
+        .method,
+        .columns {
+          grid-template-columns: 1fr;
+          gap: 22px;
+        }
+        .light,
+        .explain {
+          padding: 36px 0;
+        }
+        .sectionHead {
+          flex-direction: column;
+        }
+        .row h3 {
+          font-size: 15px;
+        }
+        .piece,
+        .cost .piece {
+          font-size: 14px;
+        }
+        th,
+        td {
+          font-size: 12px;
+        }
+        .foot .links {
+          font-size: 13px;
+        }
+        .cost .row {
+          flex-wrap: wrap;
+        }
+        .time {
+          font-size: 11px;
+        }
+        .frameNo {
+          font-size: 18px;
+        }
+        .frameNo input {
+          width: 78px;
+        }
+        .pills button {
+          padding: 5px 8px;
+        }
+        .jumps button {
+          font-size: 12px;
+        }
+        .foot {
+          align-items: flex-start;
+          flex-direction: column;
+        }
+      }
+      @media (max-width: 390px) {
+        .links .optional {
+          display: none;
+        }
+        .wrap {
+          width: 92%;
+        }
+        .lead {
+          font-size: 46px;
+        }
+        .leg {
+          font-size: 12px;
+        }
+        .metrics dd {
+          font-size: 20px;
+        }
+        .actions button {
+          padding: 7px 6px;
+        }
+        .frameNo input {
+          width: 69px;
+        }
+        .metrics > div + div {
+          padding-left: 8px;
+        }
+        .row h3 {
+          font-size: 14px;
+        }
+        .ticks,
+        .stamp {
+          letter-spacing: 0;
+        }
+      }
+      .aside {
+        container-type: inline-size;
+      }
+      .lead {
+        display: flex;
+        align-items: baseline;
+        white-space: nowrap;
+        flex-wrap: wrap;
+        font-size: clamp(28px, 11.8cqw, 76px);
+      }
+      .lead em {
+        margin-left: 2.6cqw;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="brand">
+          <svg viewBox="0 0 28 24" aria-hidden="true">
+            <path
+              d="M7 1h6L6 23H0zM15 1h13l-1.6 5H13.4zm-2.6 8H23l-1.6 5H10.8zm-2.7 8h6.6l-1.6 5H8.1z"
+            />
+          </svg>
+          HF Zero <span class="eyebrow">Test renderowania</span>
+        </div>
+        <nav class="links">
+          <a class="optional" href="#time">Czas i koszt</a><a class="less" href="#method">Metoda</a
+          ><a class="save" id="csv" download="klatki.csv"
+            ><svg viewBox="0 0 20 20" aria-hidden="true">
+              <path d="M10 1v12m-5-5 5 5 5-5M2 14v4h16v-4" /></svg
+            >Pobierz CSV</a
+          >
+        </nav>
+      </header>
+      <div class="topline">
+        <h1 id="title">Porównanie klatek</h1>
+        <div class="stamp" id="spec"></div>
+      </div>
+      <main class="compare">
+        <div>
+          <div class="pair" id="pair">
+            <figure>
+              <figcaption class="leg">
+                <i class="dot"></i>Hyperframes <small id="verStock"></small>
+              </figcaption>
+              <div class="screen">
+                <video
+                  id="stock"
+                  playsinline
+                  muted
+                  preload="auto"
+                  aria-label="Oryginalny renderer Hyperframes"
+                ></video>
+              </div>
+            </figure>
+            <figure class="fast">
+              <figcaption class="leg">
+                <i class="dot"></i><span id="candidate">HF Zero</span> <small id="verGPU"></small>
+              </figcaption>
+              <div class="screen">
+                <video id="gpu" playsinline muted preload="auto" aria-label="HF Zero z OpenCL"></video
+                ><canvas id="heat" aria-label="Wzmocnione różnice RGB"></canvas>
+              </div>
+            </figure>
+          </div>
+          <div class="scrub">
+            <div class="seekbar">
+              <span id="played">0,00</span
+              ><input
+                id="seek"
+                aria-label="Wybierz klatkę filmu"
+                type="range"
+                min="0"
+                value="0"
+                step="1"
+              /><span id="total"></span>
+            </div>
+            <div class="actions">
+              <div>
+                <button id="play" class="play" disabled>Odtwórz</button>
+                <button id="prev" class="icon" aria-label="Poprzednia klatka" title="W lewo">
+                  <svg viewBox="0 0 18 18"><path d="M3 3h2v12H3zm12 0v12L6 9z" /></svg>
+                </button>
+                <button id="next" class="icon" aria-label="Następna klatka" title="W prawo">
+                  <svg viewBox="0 0 18 18"><path d="M13 3h2v12h-2zM3 3v12L12 9z" /></svg>
+                </button>
+              </div>
+              <div>
+                <button id="zoom" aria-pressed="false">Lupa 2×</button
+                ><button id="diff" aria-pressed="false">Różnice ×4</button>
+              </div>
+            </div>
+          </div>
+          <p role="alert" id="notice"></p>
+        </div>
+        <div class="aside">
+          <div class="tag" id="heroLabel">Mediana czasu eksportu</div>
+          <div class="lead"><span id="hero"></span><em id="ratio"></em></div>
+          <p class="lead-note" id="heroNote"></p>
+          <hr class="rule" />
+          <div class="row">
+            <label class="frameNo"
+              >Klatka <input type="number" id="index" min="0" step="1" value="0" inputmode="numeric"
+            /></label>
+            <div class="time" id="currentTime"></div>
+          </div>
+          <dl class="metrics">
+            <div>
+              <dt>SSIM</dt>
+              <dd id="ssim"></dd>
+            </div>
+            <div>
+              <dt>VMAF</dt>
+              <dd id="vmaf"></dd>
+            </div>
+            <div>
+              <dt>PSNR · dB</dt>
+              <dd id="psnr"></dd>
+            </div>
+          </dl>
+          <div class="row">
+            <h3>Cały film</h3>
+            <div class="pills" id="series">
+              <button class="active" data-metric="ssim">SSIM</button
+              ><button data-metric="vmaf">VMAF</button><button data-metric="pctY16">ΔY</button>
+            </div>
+          </div>
+          <div id="chart" role="slider" tabindex="0" aria-label="Pozycja na wykresie" aria-valuemin="0">
+            <svg id="plot" viewBox="0 0 1000 130" preserveAspectRatio="none" aria-hidden="true"></svg
+            ><span class="mark" id="high"></span><span class="mark low" id="low"></span
+            ><i id="needle"></i>
+          </div>
+          <div class="ticks" id="ticks"></div>
+          <div class="jumps">
+            <button id="weakS">Min. SSIM <b></b></button><button id="weakV">Min. VMAF <b></b></button
+            ><button id="first">Początek</button>
+          </div>
+          <p class="readout" id="frameText"></p>
+          <p class="readout">
+            Kliknij wykres lub użyj strzałek ← i →. Lupa powiększa ten sam obszar w obu filmach. Mapa
+            pokazuje czterokrotnie wzmocnione różnice RGB podczas pauzy.
+          </p>
+        </div>
+      </main>
+    </div>
+    <section class="light" id="time">
+      <div class="wrap">
+        <p class="tag" id="machine"></p>
+        <div class="sectionHead">
+          <h2>Czas i koszt eksportu</h2>
+          <div class="pills">
+            <button class="active" id="whole">Cały film</button><button id="short">Początek</button>
+          </div>
+        </div>
+        <div class="columns">
+          <div>
+            <div id="bars"></div>
+            <p class="smallnote" id="explainSpeed"></p>
+            <p class="smallnote" id="speedDiff"></p>
+          </div>
+          <div class="cost">
+            <div class="row">
+              <h3><label for="units">Liczba eksportów</label></h3>
+              <input id="units" type="number" value="1000" min="1" max="10000000" />
+            </div>
+            <div class="piece"><span>Hyperframes</span><span id="costStock"></span></div>
+            <div class="piece"><span>HF Zero · GPU</span><span id="costGPU"></span></div>
+            <div class="piece gain"><span>Różnica kosztu</span><span id="saveUSD"></span></div>
+            <p id="pricing" class="smallnote"></p>
+          </div>
+        </div>
+        <details open>
+          <summary>Wyniki kolejnych prób</summary>
+          <div class="tableWrap"><table id="runs"></table></div>
+          <p class="smallnote" id="costNote"></p>
+        </details>
+      </div>
+    </section>
+    <section class="explain wrap" id="method">
+      <h2>Jak czytać wyniki</h2>
+      <div class="method">
+        <div>
+          <h3>Obraz</h3>
+          <p id="allFrames"></p>
+        </div>
+        <div>
+          <h3>Dźwięk</h3>
+          <p id="sound"></p>
+        </div>
+        <div>
+          <h3>Warunki pomiaru</h3>
+          <p id="conditions"></p>
+        </div>
+      </div>
+      <div id="notes"></div>
+      <div class="foot row">
+        <div class="links">
+          <a id="getRef" download="hyperframes.mp4">Hyperframes MP4</a
+          ><a id="getFast" download="hf-zero.mp4">HF Zero MP4</a
+          ><a id="log" download="pomiary.json">Pomiary JSON</a>
+        </div>
+        <p>Raport lokalny. Oba filmy są osadzone w pliku.</p>
+      </div>
+    </section>
+    <script id="data" type="application/json">
+      __REPORT_DATA__
+    </script>
+    <script>
+      'use strict'
+      const $ = (id) => document.getElementById(id)
+      const data = JSON.parse($('data').textContent)
+      const { summary: s } = data
+      const { machine: m, series: timing, image: q } = s
+      const { fps, width, height, count } = m
+      const last = count - 1
+      const [header, ...body] = data.csv.trim().split(/\r?\n/)
+      const keys = header.split(',')
+      const scores = body.map((line) =>
+        Object.fromEntries(
+          line.split(',').map((v, i) => [keys[i], v === 'inf' ? Infinity : v === '' ? null : Number(v)])
+        )
+      )
+      const f = (v, places = 2) =>
+        v == null
+          ? '—'
+          : v.toLocaleString('pl-PL', { minimumFractionDigits: places, maximumFractionDigits: places })
+      const put = (id, value) => {
+        $(id).textContent = value
+      }
+      const sec = (v, p = 2) => f(v, p) + ' s'
+      const usd = (v, p = 2) => f(v, p) + ' USD'
+      const make = (node, name, value, cls) => {
+        const el = document.createElement(name)
+        if (value != null) el.textContent = value
+        if (cls) el.className = cls
+        node.append(el)
+        return el
+      }
+      const blob = (content, type) => URL.createObjectURL(new Blob([content], { type }))
+      const media = (id) => {
+        const buffer = atob(data[id])
+        const bytes = new Uint8Array(buffer.length)
+        for (let i = 0; i < bytes.length; i++) bytes[i] = buffer.charCodeAt(i)
+        return blob(bytes, 'video/mp4')
+      }
+      const clamp = (x, lo = 0, hi = last) => Math.min(hi, Math.max(lo, x))
+      const pair = $('pair'),
+        stock = $('stock'),
+        gpu = $('gpu'),
+        videos = [stock, gpu]
+      const plot = $('plot'),
+        chart = $('chart')
+      const full = timing.full
+      const clocks = (v) => f(v, 2)
+      const frameMs = (n) => f(n / fps, 3) + ' s'
+      const timeLabel = (v) => Math.floor(v / 60) + '∶' + String(Math.floor(v % 60)).padStart(2, '0')
+      document.title = data.title + ' · HF Zero'
+      put('title', data.title)
+      put(
+        'spec',
+        [width + ' × ' + height, fps + ' fps', f(count, 0) + ' klatek', sec(count / fps)].join('  ·  ')
+      )
+      put('verStock', m.versions.stock)
+      put('verGPU', m.versions.hfz)
+      put('total', clocks(count / fps))
+      put('hero', f(full.arms.stock.medianSeconds, 1) + ' → ' + f(full.arms.gpu.medianSeconds, 1) + ' s')
+      put('ratio', f(full.speedup) + '×')
+      put(
+        'heroNote',
+        'HF Zero na ' +
+          m.driver.name +
+          ' potrzebował ' +
+          f((100 * full.arms.gpu.medianSeconds) / full.arms.stock.medianSeconds, 1) +
+          '% czasu Hyperframes. Sprawdź obraz na najsłabszych klatkach poniżej.'
+      )
+      put('machine', [m.driver.name, m.cores + ' rdzeni CPU', m.memoryGiB + ' GiB RAM'].join(' · '))
+      pair.style.setProperty('--aspect', width + ' / ' + height)
+      $('seek').max = $('index').max = last
+      chart.setAttribute('aria-valuemax', last)
+      $('csv').href = blob(data.csv, 'text/csv;charset=utf-8')
+      $('log').href = blob(JSON.stringify(s, null, 2), 'application/json')
+      $('getRef').href = media('stock')
+      $('getFast').href = media('gpu')
+      $('data').remove()
+      delete data.stock
+      delete data.gpu
+      for (let i = 0; i < 5; i++) make($('ticks'), 'span', timeLabel(((count / fps) * i) / 4))
+      let pos = q.ssim.worstFrame,
+        metric = 'ssim',
+        playing = false,
+        ready = false,
+        task = 0,
+        pending = 0
+      function show(frame) {
+        pos = clamp(Math.round(frame))
+        const row = scores[pos]
+        $('index').value = $('seek').value = pos
+        put('played', clocks(pos / fps))
+        put('currentTime', frameMs(pos) + ' / ' + sec(count / fps))
+        put('ssim', f(row.ssim, 4))
+        put('vmaf', f(row.vmaf, 1))
+        put('psnr', f(row.psnrDb, 1))
+        put(
+          'frameText',
+          'Na tej klatce ' +
+            f(row.pctY16) +
+            '% pikseli różni się jasnością o co najmniej 16 poziomów. Średnia bezwzględna różnica wynosi ' +
+            f(row.meanAbsY) +
+            ' w skali 0–255.'
+        )
+        $('needle').style.left = 'clamp(0px,' + (100 * pos) / Math.max(1, last) + '%,calc(100% - 2px))'
+        chart.setAttribute('aria-valuenow', pos)
+        chart.setAttribute('aria-valuetext', 'Klatka ' + pos + ', ' + frameMs(pos))
+      }
+      function graph(key) {
+        metric = key
+        for (const b of document.querySelectorAll('[data-metric]')) {
+          b.classList.toggle('active', b.dataset.metric === key)
+          b.setAttribute('aria-pressed', String(b.dataset.metric === key))
+        }
+        const sample = scores.map((r) => r[key])
+        const { minimum: lo, maximum: hi } = q[key]
+        const label = (v) => f(v, key === 'ssim' ? 3 : 1) + (key === 'pctY16' ? '%' : '')
+        put('high', label(hi))
+        put('low', label(lo))
+        const points = sample
+          .map(
+            (v, i) =>
+              ((1000 * i) / Math.max(1, last)).toFixed(2) +
+              ',' +
+              (hi === lo ? 65 : 9 + (112 * (hi - v)) / (hi - lo)).toFixed(2)
+          )
+          .join(' ')
+        const color = key === 'pctY16' ? '#ffaf83' : '#c0fb57'
+        plot.replaceChildren()
+        function path(d, fill, stroke = 'none') {
+          const el = document.createElementNS('http://www.w3.org/2000/svg', 'path')
+          for (const [k, v] of Object.entries({
+            d,
+            fill,
+            stroke,
+            'stroke-width': '1.4',
+            'vector-effect': 'non-scaling-stroke'
+          }))
+            el.setAttribute(k, v)
+          plot.append(el)
+        }
+        path('M0,10H1000 M0,65H1000 M0,120H1000', 'none', '#34443b')
+        path('M' + points + ' L1000,130 L0,130 Z', color + '1c')
+        path('M' + points, 'none', color)
+      }
+      const context = (canvas) => {
+        canvas.width = width
+        canvas.height = height
+        return canvas.getContext('2d', { willReadFrequently: true })
+      }
+      let heat, temp
+      function difference() {
+        if (!pair.classList.contains('heat')) return
+        heat ??= context($('heat'))
+        temp ??= context(document.createElement('canvas'))
+        heat.drawImage(stock, 0, 0, width, height)
+        temp.drawImage(gpu, 0, 0, width, height)
+        const ref = heat.getImageData(0, 0, width, height)
+        const out = temp.getImageData(0, 0, width, height).data
+        for (let i = 0; i < out.length; i += 4)
+          for (let j = i; j < i + 3; j++) ref.data[j] = Math.abs(ref.data[j] - out[j]) * 4
+        heat.putImageData(ref, 0, 0)
+      }
+      function mode(name, on) {
+        const zoom = name === 'zoom'
+        pair.classList.toggle(zoom ? 'zoom' : 'heat', on)
+        $(name).setAttribute('aria-pressed', String(on))
+        if (zoom) {
+          pair.style.setProperty('--mag', on ? 2 : 1)
+          if (!on) for (const key of ['--x', '--y']) pair.style.removeProperty(key)
+        } else {
+          put('candidate', on ? 'Różnice ×4' : 'HF Zero')
+          $('verGPU').hidden = on
+        }
+      }
+      function stop() {
+        task++
+        playing = false
+        for (const v of videos) v.pause()
+        put('play', 'Odtwórz')
+      }
+      function settled() {
+        if (playing || !ready || pending || videos.some((v) => v.seeking || v.readyState < 2)) return
+        if (videos.some((v) => Math.abs(v.currentTime * fps - (pos + 0.35)) > 0.32)) return
+        difference()
+        pair.dataset.ready = pos
+      }
+      function jump(n) {
+        stop()
+        delete pair.dataset.ready
+        show(n)
+        if (!ready || pending) return
+        pending = requestAnimationFrame(() => {
+          pending = 0
+          for (const v of videos) v.currentTime = (pos + 0.35) / fps
+          settled()
+        })
+      }
+      async function togglePlay() {
+        if (!ready) return
+        if (playing) return jump(pos)
+        mode('diff', false)
+        if (pending) cancelAnimationFrame(pending)
+        pending = 0
+        const serial = ++task
+        playing = true
+        delete pair.dataset.ready
+        if (pos === last) show(0)
+        for (const v of videos) v.currentTime = pos / fps
+        put('play', 'Pauza')
+        try {
+          await Promise.all(videos.map((v) => v.play()))
+          if (serial !== task) return
+          function tick() {
+            if (serial !== task || !playing) return
+            if (stock.ended || gpu.ended || stock.currentTime >= count / fps) return jump(last)
+            const next = Math.floor(stock.currentTime * fps + 0.00001)
+            if (next !== pos) show(next)
+            if (!gpu.seeking && Math.abs(stock.currentTime - gpu.currentTime) > 1.5 / fps)
+              gpu.currentTime = stock.currentTime
+            requestAnimationFrame(tick)
+          }
+          tick()
+        } catch (e) {
+          if (serial === task) {
+            jump(pos)
+            put('notice', 'Odtwarzanie zatrzymane. Użyj przycisków klatek lub pobierz oba MP4.')
+          }
+        }
+      }
+      for (const v of videos) {
+        v.addEventListener('seeked', settled)
+        v.addEventListener('loadeddata', () => {
+          if (!ready && videos.every((el) => el.readyState >= 2)) {
+            ready = true
+            $('play').disabled = false
+            jump(pos)
+          }
+        })
+        v.addEventListener('error', () => {
+          put('notice', 'Nie można otworzyć H.264 w tej przeglądarce. Pobierz oba MP4 z końca raportu.')
+        })
+        v.src = v === stock ? $('getRef').href : $('getFast').href
+      }
+      $('play').onclick = togglePlay
+      $('prev').onclick = () => jump(pos - 1)
+      $('next').onclick = () => jump(pos + 1)
+      $('index').onchange = (e) => jump(Number(e.target.value) || 0)
+      $('seek').oninput = (e) => jump(Number(e.target.value))
+      $('first').onclick = () => jump(0)
+      $('zoom').onclick = () => mode('zoom', !pair.classList.contains('zoom'))
+      $('diff').onclick = () => {
+        mode('diff', !pair.classList.contains('heat'))
+        jump(pos)
+      }
+      for (const screen of pair.querySelectorAll('.screen')) {
+        function focusPoint(e) {
+          const rect = screen.getBoundingClientRect()
+          pair.style.setProperty('--x', 100 * clamp((e.clientX - rect.x) / rect.width, 0, 1) + '%')
+          pair.style.setProperty('--y', 100 * clamp((e.clientY - rect.y) / rect.height, 0, 1) + '%')
+        }
+        screen.onclick = (e) => {
+          const active = pair.classList.contains('zoom')
+          mode('zoom', !active)
+          if (!active) focusPoint(e)
+        }
+        screen.onpointermove = (e) => {
+          if (pair.classList.contains('zoom')) focusPoint(e)
+        }
+      }
+      function choose(e) {
+        const rect = chart.getBoundingClientRect()
+        jump((last * (e.clientX - rect.x)) / rect.width)
+      }
+      chart.onpointerdown = (e) => {
+        chart.setPointerCapture(e.pointerId)
+        choose(e)
+      }
+      chart.onpointermove = (e) => {
+        if (chart.hasPointerCapture(e.pointerId)) choose(e)
+      }
+      document.addEventListener('keydown', (e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.target.matches('input,select,textarea')) return
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+          e.preventDefault()
+          jump(pos + (e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? fps : 1))
+        } else if (e.key === ' ' && !e.target.closest('button,a,summary')) {
+          e.preventDefault()
+          togglePlay()
+        }
+      })
+      for (const [id, key] of [
+        ['weakS', 'ssim'],
+        ['weakV', 'vmaf']
+      ]) {
+        const b = $(id)
+        if (!q[key]) {
+          b.hidden = true
+          document.querySelector('[data-metric="' + key + '"]').hidden = true
+          continue
+        }
+        b.querySelector('b').textContent = '#' + q[key].worstFrame
+        b.onclick = () => {
+          graph(key)
+          jump(q[key].worstFrame)
+        }
+      }
+      for (const b of document.querySelectorAll('[data-metric]'))
+        b.onclick = () => graph(b.dataset.metric)
+      show(pos)
+      graph(metric)
+      let selected = full
+      const labels = {
+        stock: 'Hyperframes',
+        buffered: 'HF Zero · GPU przez Node',
+        gpu: 'HF Zero · GPU bezpośrednio',
+        cpu: 'HF Zero · CPU'
+      }
+      function budget() {
+        const n = clamp(Math.round(Number($('units').value) || 1), 1, 10000000)
+        const { stock, gpu } = selected.arms
+        const p = n < 100 ? 5 : 2
+        put('costStock', usd(stock.costUSD * n, p))
+        put('costGPU', usd(gpu.costUSD * n, p))
+        put('saveUSD', usd((stock.costUSD - gpu.costUSD) * n, p))
+        put(
+          'pricing',
+          usd(s.pricing.hourUSD, 4) +
+            ' za godzinę kontenera. Szacunek dla ' +
+            f(n, 0) +
+            ' eksportów po ' +
+            sec(selected.duration) +
+            '. Bez kosztu licencji, rozruchu kontenera i pobierania plików.'
+        )
+      }
+      function viewTime(series) {
+        selected = series
+        for (const [id, value] of [
+          ['whole', full],
+          ['short', timing.prefix]
+        ]) {
+          $(id).classList.toggle('active', series === value)
+          $(id).setAttribute('aria-pressed', String(series === value))
+        }
+        $('bars').replaceChildren()
+        $('runs').replaceChildren()
+        const arms = series.arms
+        const ids = ['stock', 'buffered', 'gpu', 'cpu'].filter((k) => arms[k])
+        const max = Math.max(...ids.map((k) => arms[k].medianSeconds))
+        const r = make(make($('runs'), 'thead'), 'tr')
+        const runs = make($('runs'), 'tbody')
+        for (const title of [
+          'Wariant',
+          ...arms.gpu.seconds.map((_, i) => 'Próba ' + (i + 1)),
+          'Mediana',
+          'Koszt 1 filmu'
+        ])
+          make(r, 'th', title).scope = 'col'
+        for (const key of ids) {
+          const arm = arms[key]
+          const row = make($('bars'), 'div', null, 'piece')
+          make(row, 'span', labels[key])
+          make(row, 'span', sec(arm.medianSeconds))
+          make(make($('bars'), 'div', null, 'gauge'), 'i', null, key).style.width =
+            (100 * arm.medianSeconds) / max + '%'
+          const line = make(runs, 'tr')
+          for (const v of [
+            labels[key],
+            ...arm.seconds.map((v) => sec(v)),
+            sec(arm.medianSeconds),
+            usd(arm.costUSD, 5)
+          ])
+            make(line, 'td', v)
+        }
+        const standin = arms.buffered
+        const size = (width * height * 4 * series.frames) / 1e9
+        put(
+          'explainSpeed',
+          f(series.frames, 0) +
+            ' klatek, ' +
+            sec(series.duration) +
+            '. Stosunek median to ' +
+            f(series.speedup) +
+            '×. HF Zero ' +
+            (series.percentSaved >= 0 ? 'skrócił' : 'wydłużył') +
+            ' czas eksportu o ' +
+            f(Math.abs(series.percentSaved), 1) +
+            '%.'
+        )
+        put(
+          'speedDiff',
+          standin
+            ? 'Klatki RGBA zajmują łącznie ' +
+                f(size) +
+                ' GB. Po bezpośrednim połączeniu kompozytora z FFmpeg mediana zmieniła się z ' +
+                sec(standin.medianSeconds) +
+                ' na ' +
+                sec(arms.gpu.medianSeconds) +
+                '.' +
+                (new Set([...standin.sha256, ...arms.gpu.sha256]).size === 1
+                  ? ' Wszystkie pliki MP4 z obu wariantów GPU są identyczne bajt po bajcie.'
+                  : '')
+            : 'Wariant GPU przekazuje surowy obraz wprost do FFmpeg. JavaScript nadal wylicza stan animacji.'
+        )
+        put(
+          'costNote',
+          'Każda próba uruchamiała nowy proces na tej samej maszynie. Kolejność wariantów była zmienna. Tabela obejmuje czas od startu polecenia do zamknięcia MP4. Koszt jednej próby to mediana czasu × stawka godzinowa ÷ 3600.'
+        )
+        budget()
+      }
+      $('units').oninput = budget
+      $('units').onchange = () => {
+        $('units').value = clamp(Math.round(Number($('units').value) || 1), 1, 10000000)
+        budget()
+      }
+      $('whole').onclick = () => viewTime(full)
+      if (timing.prefix) {
+        put(
+          'short',
+          'Pierwsze ' + sec(timing.prefix.duration, Number.isInteger(timing.prefix.duration) ? 0 : 2)
+        )
+        $('short').onclick = () => viewTime(timing.prefix)
+      } else $('short').hidden = true
+      viewTime(full)
+      put(
+        'allFrames',
+        'Porównano pierwszą pełną parę MP4. ' +
+          f(count, 0) +
+          ' klatek ma zgodne znaczniki czasu. Średnie SSIM wynosi ' +
+          f(q.ssim.mean, 6) +
+          (q.vmaf ? ', VMAF ' + f(q.vmaf.mean, 2) : '') +
+          ', a łączny PSNR ' +
+          f(q.psnrDb) +
+          ' dB. Im wyższe wartości tych miar, tym większe podobieństwo. ΔY pokazuje odsetek pikseli z różnicą jasności co najmniej 16. Tu niższa wartość jest lepsza. Mapa RGB służy wyłącznie do oglądania.'
+      )
+      const a = q.audio
+      put(
+        'sound',
+        a
+          ? 'Pomiar po dekodowaniu do mono, ' +
+              f(a.rate / 1000, 0) +
+              ' kHz. Korelacja w części wspólnej wynosi ' +
+              f(a.alignedCorrelation, 5) +
+              '. Różnica długości HF Zero względem wzorca to ' +
+              f(a.durationDiffMs, 2) +
+              ' ms.' +
+              (a.windows.length
+                ? ' Przesunięcia w kolejnych oknach w ms wyniosły ' +
+                  a.windows.map((w) => f(w.lagMs, 2)).join(' / ') +
+                  '.'
+                : ' Brak okien o wystarczającej energii do pomiaru opóźnienia.')
+          : 'Dla tej pary nie zmierzono zgodności ścieżek audio.'
+      )
+      put(
+        'conditions',
+        'Hyperframes ' +
+          m.versions.stock +
+          ' dobierał liczbę procesów i ustawienia przeglądarki automatycznie. HF Zero ' +
+          m.versions.hfz +
+          ' użył trybu native i sprzętowego OpenCL. Oba warianty kodowały H.264 na CPU przy CRF ' +
+          s.crf +
+          '. Porównanie dotyczy tylko tego projektu i tej konfiguracji.'
+      )
+      for (const note of data.notes || []) make($('notes'), 'p', note)
+    </script>
+  </body>
+</html>

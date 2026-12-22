@@ -1,0 +1,77 @@
+-- Visibility, transition windows, captions and temporal sampling.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌/◌, ◌%◌
+from native.Nat use mul-le-mul_left, mod-lt
+from std.Path use ◌≡◌
+
+abbrev pub overlap_start : ℕ → ℕ → ℕ
+overlap_start cut before = cut - before
+pub overlap_duration : (cut before after : ℕ) → before ≤ cut → cut + after - overlap_start cut before ≡ before + after
+overlap_duration cut before after h = omega
+pub timeline_shortened : (a b overlap : ℕ) → overlap ≤ a → overlap_start a overlap + b ≡ a + b - overlap
+timeline_shortened a b overlap h = omega
+pub two_sources : (cut before after t : ℕ) → before ≤ cut → overlap_start cut before ≤ t → t < cut + after → t - overlap_start cut before < before + after
+two_sources cut before after t h e f = omega
+pub outside_exit : (cut after t : ℕ) → cut + after ≤ t → after ≤ t - cut
+outside_exit cut after t h = omega
+pub cut_center : (p : ℕ) → 32768 ≤ p → 65536 - p ≤ 32768
+cut_center p h = omega
+pub slide_limit : (t n : ℕ) → t ≤ 65536 → (n * t + 32768) / 65536 ≤ n
+slide_limit t n h = omega (mul-le-mul_left n h)
+pub slide_first : (n : ℕ) → (n * 0 + 32768) / 65536 ≡ 0
+slide_first n = omega
+pub slide_last : (n : ℕ) → (n * 65536 + 32768) / 65536 ≡ n
+slide_last n = omega
+pub slide_previous : (width x shift : ℕ) → x + shift < width → x < width - shift
+slide_previous width x shift h = omega
+pub slide_current : (width x shift : ℕ) → x < width → shift ≤ width → x + shift - width < width
+slide_current width x shift h e = omega
+pub reflected_index : (n i : ℕ) → i < n → (n - i - 1) + i + 1 ≡ n
+reflected_index n i h = omega
+pub clock_subpixels : (i : ℕ) → i < 4 → (i % 2 < 2) × (i / 2 < 2)
+clock_subpixels i h = (omega, omega)
+pub clock_quadrants : (i : ℕ) → i < 4 → 2 * (i / 2) + i % 2 ≡ i
+clock_quadrants i h = omega
+abbrev pub next_trail : ℕ → ℕ → ℕ → ℕ
+next_trail now delay i = now - delay * i
+pub ghost_before : (now delay i : ℕ) → 0 < delay → 0 < i → delay * i ≤ now → next_trail now delay i < now
+ghost_before now delay i hd hi ht =
+  let a : 1 ≤ i = omega in
+  omega (mul-le-mul_left delay a)
+pub first_ghost : (now delay : ℕ) → delay ≤ now → next_trail now delay 1 + delay ≡ now
+first_ghost now delay h = omega
+pub ghost_not_future : (now delay i : ℕ) → next_trail now delay i ≤ now
+ghost_not_future now delay i = omega
+pub trail_order : (now delay i j : ℕ) → i ≤ j → next_trail now delay j ≤ next_trail now delay i
+trail_order now delay i j h = omega (mul-le-mul_left delay h)
+pub layer_limit : (ghost : ℕ) → ghost < 128 → ghost + 1 ≤ 128
+layer_limit ghost h = omega
+pub weight_budget : (a b : ℕ) → a + b ≤ 65536 → a ≤ 65536 - b
+weight_budget a b h = omega
+pub shutter_midpoint : (n i : ℕ) → i < n → (0 < 2 * i + 1) × (2 * i + 1 < 2 * n)
+shutter_midpoint n i h = (omega, omega)
+pub shutter_pair : (n i : ℕ) → i < n → 2 * i + 1 + (2 * (n - 1 - i) + 1) ≡ 2 * n
+shutter_pair n i h = omega
+pub closed_shutter : (samples index : ℕ) → index < samples → index * 0 ≡ 0
+closed_shutter samples index h = omega
+pub sample_constant : (c : ℕ) → c ≤ 255 → (c * 65536 + 32768) / 65536 ≡ c
+sample_constant c h = omega
+pub word_ownership : (left right t : ℕ) → left ≤ t → t < right → t - left < right - left
+word_ownership left right t h e = omega
+pub word_end : (left right : ℕ) → left ≤ right → right - left + left ≡ right
+word_end left right e = omega
+pub page_growth : (first last : ℕ) → first ≤ last → last - first < 8 → last + 1 - first ≤ 8
+page_growth first last h e = omega
+pub caption_window : (first end next window : ℕ) → first ≤ end → next - first ≤ window → next - end ≤ window
+caption_window first end next window a b = omega
+pub page_seeking : (first count i total : ℕ) → first + count ≤ total → i < count → first + i < total
+page_seeking first count i total a b = omega
+pub split_word : (s duration : ℕ) → s + duration / 2 ≤ s + duration
+split_word s duration = omega
+pub subtitle_timestamp : (n : ℕ) → (n / 1000) * 1000 + n % 1000 ≡ n
+subtitle_timestamp n = omega
+pub no_hour_rollover : (h m s : ℕ) → m < 60 → s < 60 → (h * 3600 + m * 60 + s) / 3600 ≡ h
+no_hour_rollover h m s hm hs = omega
+pub nearest_frame : (n : ℕ) → ((n + 500) / 1000) * 1000 ≤ n + 500
+nearest_frame n = omega
+pub repeated_phase : (t len : ℕ) → 0 < len → t % len < len
+repeated_phase t len h = mod-lt t h

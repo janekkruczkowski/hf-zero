@@ -1,0 +1,49 @@
+name: Portable renderer
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - if: runner.os == 'macOS'
+        run: brew list ffmpeg || brew install ffmpeg
+      - if: runner.os == 'Windows'
+        run: choco install ffmpeg -y --no-progress
+      - run: pnpm install --frozen-lockfile
+      - run: rustup target add wasm32-unknown-unknown
+      - run: pnpm build:wasm
+      - run: python tests/check.py
+      - run: python tests/texels.py
+      - run: node tests/timing.mjs
+      - run: node tests/vectors.mjs
+      - run: node tests/mesh.mjs
+      - run: node tests/skia.mjs
+      - run: node tests/rattle-images.mjs
+      - run: node tests/paint.mjs
+      - run: node tests/jsx.mjs
+      - run: node tests/analysis.mjs
+      - run: node tests/motion.mjs
+      - run: node tests/series.mjs
+      - run: node tests/author.mjs
+      - run: node tests/features.mjs
+      - run: node tests/system.mjs
+      - run: node tests/portable-replay.mjs
+      - if: runner.os == 'Linux'
+        run: python tools/suite.py --codecs --only commands,cloud,compat,service,media,review,profiles,codecs,sdk,python-sdk,bridge,exchange,deployment
+      - run: pnpm portable example/index.html render build/demo.mp4 30

@@ -1,0 +1,968 @@
+{
+  "version": "0.3.1",
+  "binaries": {
+    "hfz-linux-x86_64": {
+      "sha256": "4e9f85cc5b96768078aa8c4640573ce00946a8af28c72c52f7f1c410a2a66634",
+      "bytes": 196512
+    },
+    "hfz-portable-darwin-arm64": {
+      "sha256": "c9af34f5be5409ffe214abf757641dd7135c5830c7196ed7e804d2fa56e3a58c",
+      "bytes": 376016
+    },
+    "hfz.wasm": {
+      "sha256": "687dd4d1476ee0ca85c054f73925f8e340739fe9350f0b1407c9b931e45ed503",
+      "bytes": 49214
+    },
+    "hfz-mesh-linux-x86_64": {
+      "sha256": "263036fcda2fcf72c1bf6c5a179ce9bbcaac7dce7d96528f4a543be465d93125",
+      "bytes": 167256
+    },
+    "hfz-mesh-portable-darwin-arm64": {
+      "sha256": "7cca045251b92d3f64541962f2dbb8068d72ba4b232a7a08eec0dfba07e073b2",
+      "bytes": 359504
+    },
+    "hfz-mesh.wasm": {
+      "sha256": "3f9be4d3aad464f6a9e902559571b15a39f40ed3e6a82a687fad983ecad32ff8",
+      "bytes": 28785
+    },
+    "hfz-image-linux-x86_64": {
+      "sha256": "94e3edc11c3eb820396bce967a8e3c012a03f7e764064c84b605a450a097fc29",
+      "bytes": 224784
+    },
+    "hfz-image-portable-darwin-arm64": {
+      "sha256": "ad684f1fd3714c527cf7fd099508a9247a835d9c14e12ae4b4bb02b740cd716d",
+      "bytes": 376144
+    },
+    "hfz-image.wasm": {
+      "sha256": "720b9c68dd3714e9b5a20111d8651769f8044eae6dc76ad8d5d34e49f90868c7",
+      "bytes": 53169
+    },
+    "hfz-dsp-linux-x86_64": {
+      "sha256": "d55a9766a8ec6eb505467a6dd144d47ff75391997232cbe19937191bc4598c31",
+      "bytes": 163000
+    },
+    "hfz-dsp-portable-darwin-arm64": {
+      "sha256": "de32d57690d5e2c7d6fe00be6ff733a30aa5f5516d4ed6acbf0ddb29bbe25764",
+      "bytes": 359392
+    },
+    "hfz-dsp.wasm": {
+      "sha256": "49cbe7b704ca6f2ba8ec5995adc7a21c7d128426c36ff021b2db8f267b8e9f88",
+      "bytes": 25672
+    },
+    "hfz-codec-linux-x86_64": {
+      "sha256": "fab35d0aae2f80a2429221fb6b07b4017103daf46f19e153fdc231beb1d0afb1",
+      "bytes": 27352
+    },
+    "hfz-codec-darwin-arm64": {
+      "sha256": "35f1f3b88f82b15ea3193b305ed36041e5d03813574054c1663b7fde1790f8a0",
+      "bytes": 38104
+    },
+    "hfz-gpu-linux-x86_64": {
+      "sha256": "c2ac1d6bfc6f4464ce382679ef828005b6dcb4ea64fa3f6a95954835b765dc50",
+      "bytes": 6315440
+    },
+    "hfz-gpu-darwin-arm64": {
+      "sha256": "548baee24da510150cdc4cf621e3adb4ba540a76d37f868aa3ab98a69aaa66fe",
+      "bytes": 4515840
+    }
+  },
+  "validation": [
+    {
+      "platform": "Darwin",
+      "arch": "arm64",
+      "node": "v24.15.0",
+      "engine": "hfz-portable",
+      "sha256": "c9af34f5be5409ffe214abf757641dd7135c5830c7196ed7e804d2fa56e3a58c",
+      "passed": 44,
+      "failed": 0,
+      "suites": [
+        "check",
+        "texels",
+        "motion",
+        "series",
+        "review",
+        "features",
+        "author",
+        "media",
+        "profiles",
+        "captions",
+        "commands",
+        "compat",
+        "timing",
+        "vectors",
+        "mesh",
+        "skia",
+        "rattle-images",
+        "paint",
+        "analysis",
+        "jsx",
+        "director",
+        "bridge",
+        "exchange",
+        "sdk",
+        "system",
+        "cloud",
+        "service",
+        "python-sdk",
+        "deployment",
+        "codecs",
+        "official",
+        "seek",
+        "browser",
+        "web",
+        "studio",
+        "portable-replay",
+        "no-node",
+        "proofs",
+        "ffi",
+        "rust-sdk",
+        "stress",
+        "gpu-opencl",
+        "gpu-vulkan",
+        "gpu-metal"
+      ]
+    },
+    {
+      "platform": "Linux",
+      "arch": "x86_64",
+      "node": "v22.23.5",
+      "engine": "hfz-linux-x86_64",
+      "sha256": "4e9f85cc5b96768078aa8c4640573ce00946a8af28c72c52f7f1c410a2a66634",
+      "passed": 31,
+      "failed": 0,
+      "suites": [
+        "check",
+        "texels",
+        "motion",
+        "series",
+        "review",
+        "features",
+        "author",
+        "media",
+        "profiles",
+        "captions",
+        "commands",
+        "compat",
+        "timing",
+        "vectors",
+        "mesh",
+        "skia",
+        "rattle-images",
+        "paint",
+        "analysis",
+        "jsx",
+        "director",
+        "bridge",
+        "exchange",
+        "sdk",
+        "system",
+        "cloud",
+        "service",
+        "python-sdk",
+        "deployment",
+        "codecs",
+        "stress"
+      ]
+    }
+  ],
+  "reference": {
+    "workflows": {
+      "Core": 72,
+      "Models": 1,
+      "Browser": 1,
+      "Emulated": 1,
+      "Packaged": 1
+    },
+    "formerlyPartial": 26,
+    "indexedDeclarations": 1697,
+    "modules": 53
+  },
+  "fieldEvidence": {
+    "field-benchmark.json": "9a9ac4811e950b1ef8baf5ab911af0f85940681f54d17c5f4f5d411ae0e07655",
+    "field-frames.csv": "4802257ac07f7c36903ce99eddcad0d834b473b6b75cc75461efa07c47df23a7"
+  },
+  "comparisonVersion": "0.3.0",
+  "historicalValidation": [
+    {
+      "platform": "Darwin",
+      "arch": "arm64",
+      "node": "v24.15.0",
+      "engine": "hfz-portable",
+      "sha256": "c9af34f5be5409ffe214abf757641dd7135c5830c7196ed7e804d2fa56e3a58c",
+      "passed": 44,
+      "failed": 0,
+      "suites": [
+        "check",
+        "texels",
+        "motion",
+        "series",
+        "review",
+        "features",
+        "author",
+        "media",
+        "profiles",
+        "captions",
+        "commands",
+        "compat",
+        "timing",
+        "vectors",
+        "mesh",
+        "skia",
+        "rattle-images",
+        "paint",
+        "analysis",
+        "jsx",
+        "director",
+        "bridge",
+        "exchange",
+        "sdk",
+        "system",
+        "cloud",
+        "service",
+        "python-sdk",
+        "deployment",
+        "codecs",
+        "official",
+        "seek",
+        "browser",
+        "web",
+        "studio",
+        "portable-replay",
+        "no-node",
+        "proofs",
+        "ffi",
+        "rust-sdk",
+        "stress",
+        "gpu-opencl",
+        "gpu-vulkan",
+        "gpu-metal"
+      ]
+    },
+    {
+      "platform": "Linux",
+      "arch": "x86_64",
+      "node": "v22.22.1",
+      "engine": "hfz-linux-x86_64",
+      "sha256": "4e9f85cc5b96768078aa8c4640573ce00946a8af28c72c52f7f1c410a2a66634",
+      "passed": 34,
+      "failed": 0,
+      "suites": [
+        "check",
+        "texels",
+        "motion",
+        "series",
+        "review",
+        "features",
+        "author",
+        "media",
+        "profiles",
+        "captions",
+        "commands",
+        "compat",
+        "timing",
+        "vectors",
+        "mesh",
+        "skia",
+        "rattle-images",
+        "paint",
+        "analysis",
+        "jsx",
+        "director",
+        "bridge",
+        "exchange",
+        "sdk",
+        "system",
+        "cloud",
+        "service",
+        "python-sdk",
+        "deployment",
+        "codecs",
+        "extensions",
+        "three",
+        "reference-models",
+        "stress"
+      ]
+    }
+  ],
+  "comparison": [
+    {
+      "times": {
+        "stock": [
+          8.877614901000001,
+          8.404383994000003,
+          7.9646692130000005
+        ],
+        "hfz": [
+          2.8844828380000003,
+          3.0023588560000007,
+          2.914634808999999
+        ],
+        "gpu": [
+          2.594811835999998,
+          2.6118741730000004,
+          2.733894974000002
+        ]
+      },
+      "medians": {
+        "stock": 8.404383994000003,
+        "hfz": 2.914634808999999,
+        "gpu": 2.6118741730000004
+      },
+      "median_ratio": 2.8835118444507697,
+      "ratios": {
+        "stock": 1.0,
+        "hfz": 2.8835118444507697,
+        "gpu": 3.2177599062311346
+      },
+      "scenario": "demo",
+      "stock_version": "0.9.21",
+      "pulse_seconds": {},
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "30/1",
+          "nb_frames": "120"
+        }
+      ],
+      "ssim": 0.995542,
+      "fidelity": {
+        "hfz": {
+          "ssim": 0.995542,
+          "psnr": 33.920623
+        },
+        "gpu": {
+          "ssim": 0.99554,
+          "psnr": 33.921039
+        },
+        "gpu_vs_rattle": {
+          "ssim": 0.999934,
+          "psnr": 62.687772
+        }
+      },
+      "bytes_by_engine": {
+        "stock": 275599,
+        "hfz": 103028,
+        "gpu": 103002
+      },
+      "fixture_sha256": "112788fe06b3b98bc90d7865fe460831653902746b5eb9d7950e3f1add159a78",
+      "stock_workers": "auto",
+      "no_browser_gpu": true,
+      "gpu_backend": "opencl"
+    },
+    {
+      "times": {
+        "stock": [
+          37.72101792,
+          36.76929901800003,
+          37.011011631
+        ],
+        "hfz": [
+          21.988985449000005,
+          22.066351138,
+          22.069587874000007
+        ],
+        "gpu": [
+          22.754110194000006,
+          23.054749217999984,
+          22.38696257000001
+        ]
+      },
+      "medians": {
+        "stock": 37.011011631,
+        "hfz": 22.066351138,
+        "gpu": 22.754110194000006
+      },
+      "median_ratio": 1.6772601595768188,
+      "ratios": {
+        "stock": 1.0,
+        "hfz": 1.6772601595768188,
+        "gpu": 1.6265637862982387
+      },
+      "scenario": "portrait",
+      "stock_version": "0.9.21",
+      "pulse_seconds": {
+        "stock": [
+          0.5,
+          10.5,
+          20.5,
+          29.5
+        ],
+        "hfz": [
+          0.5,
+          10.5,
+          20.5,
+          29.5
+        ],
+        "gpu": [
+          0.5,
+          10.5,
+          20.5,
+          29.5
+        ]
+      },
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "r_frame_rate": "30/1",
+          "nb_frames": "900"
+        },
+        {
+          "codec_name": "aac",
+          "r_frame_rate": "0/0",
+          "nb_frames": "1408"
+        }
+      ],
+      "ssim": 0.984619,
+      "fidelity": {
+        "hfz": {
+          "ssim": 0.984619,
+          "psnr": 28.320824
+        },
+        "gpu": {
+          "ssim": 0.984619,
+          "psnr": 28.320878
+        },
+        "gpu_vs_rattle": {
+          "ssim": 0.999995,
+          "psnr": 73.904124
+        }
+      },
+      "bytes_by_engine": {
+        "stock": 8618497,
+        "hfz": 6949500,
+        "gpu": 6949430
+      },
+      "fixture_sha256": "49646f783daf59cab14e3a9071f718836b17ec6dda74928e1b5fa15d93df6205",
+      "stock_workers": "auto",
+      "no_browser_gpu": true,
+      "gpu_backend": "opencl"
+    },
+    {
+      "times": {
+        "stock": [
+          10.551085216,
+          8.310885928000005,
+          8.156141693000002
+        ],
+        "hfz": [
+          2.786775668999997,
+          2.858596876,
+          2.8994912870000036
+        ],
+        "gpu": [
+          2.722622185999999,
+          2.604485983,
+          2.773309871000002
+        ]
+      },
+      "medians": {
+        "stock": 8.310885928000005,
+        "hfz": 2.858596876,
+        "gpu": 2.722622185999999
+      },
+      "median_ratio": 2.9073305151124793,
+      "ratios": {
+        "stock": 1.0,
+        "hfz": 2.9073305151124793,
+        "gpu": 3.0525300097587644
+      },
+      "scenario": "demo",
+      "stock_version": "0.10.57",
+      "pulse_seconds": {},
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1280,
+          "height": 720,
+          "r_frame_rate": "30/1",
+          "nb_frames": "120"
+        }
+      ],
+      "ssim": 0.995607,
+      "fidelity": {
+        "hfz": {
+          "ssim": 0.995607,
+          "psnr": 33.92763
+        },
+        "gpu": {
+          "ssim": 0.995605,
+          "psnr": 33.928065
+        },
+        "gpu_vs_rattle": {
+          "ssim": 0.999934,
+          "psnr": 62.687772
+        }
+      },
+      "bytes_by_engine": {
+        "stock": 289149,
+        "hfz": 103028,
+        "gpu": 103002
+      },
+      "fixture_sha256": "112788fe06b3b98bc90d7865fe460831653902746b5eb9d7950e3f1add159a78",
+      "stock_workers": "auto",
+      "no_browser_gpu": false,
+      "gpu_backend": "opencl"
+    },
+    {
+      "times": {
+        "stock": [
+          29.638967290000004,
+          27.02340746600001,
+          27.205451952999994
+        ],
+        "hfz": [
+          21.575909865999996,
+          21.306979757000008,
+          22.589339674
+        ],
+        "gpu": [
+          21.871439687,
+          21.69041629199998,
+          23.45638168299999
+        ]
+      },
+      "medians": {
+        "stock": 27.205451952999994,
+        "hfz": 21.575909865999996,
+        "gpu": 21.871439687
+      },
+      "median_ratio": 1.260917946077964,
+      "ratios": {
+        "stock": 1.0,
+        "hfz": 1.260917946077964,
+        "gpu": 1.2438802539903415
+      },
+      "scenario": "portrait",
+      "stock_version": "0.10.57",
+      "pulse_seconds": {
+        "stock": [
+          0.5,
+          10.5,
+          20.5,
+          29.5
+        ],
+        "hfz": [
+          0.5,
+          10.5,
+          20.5,
+          29.5
+        ],
+        "gpu": [
+          0.5,
+          10.5,
+          20.5,
+          29.5
+        ]
+      },
+      "streams": [
+        {
+          "codec_name": "h264",
+          "width": 1080,
+          "height": 1920,
+          "r_frame_rate": "30/1",
+          "nb_frames": "900"
+        },
+        {
+          "codec_name": "aac",
+          "r_frame_rate": "0/0",
+          "nb_frames": "1408"
+        }
+      ],
+      "ssim": 0.984668,
+      "fidelity": {
+        "hfz": {
+          "ssim": 0.984668,
+          "psnr": 28.318653
+        },
+        "gpu": {
+          "ssim": 0.984668,
+          "psnr": 28.318706
+        },
+        "gpu_vs_rattle": {
+          "ssim": 0.999995,
+          "psnr": 73.935014
+        }
+      },
+      "bytes_by_engine": {
+        "stock": 8826264,
+        "hfz": 6910662,
+        "gpu": 6910706
+      },
+      "fixture_sha256": "49646f783daf59cab14e3a9071f718836b17ec6dda74928e1b5fa15d93df6205",
+      "stock_workers": "auto",
+      "no_browser_gpu": false,
+      "gpu_backend": "opencl"
+    }
+  ],
+  "templates": [
+    {
+      "version": "0.9.21",
+      "frames": [
+        {
+          "name": "blank",
+          "time": 1,
+          "ssim": 0.999601
+        },
+        {
+          "name": "from-file",
+          "time": 0.5,
+          "ssim": 0.984462
+        },
+        {
+          "name": "warm-grain-1",
+          "time": 1,
+          "ssim": 0.987764,
+          "paper": "original 446de3d93d3c3007d99c2007b6b97c0425b76d41bf8405449e0740dcaa41b8e2"
+        },
+        {
+          "name": "warm-grain-3.5",
+          "time": 3.5,
+          "ssim": 0.987828,
+          "paper": "original 446de3d93d3c3007d99c2007b6b97c0425b76d41bf8405449e0740dcaa41b8e2"
+        },
+        {
+          "name": "warm-grain-6",
+          "time": 6,
+          "ssim": 0.989575,
+          "paper": "original 446de3d93d3c3007d99c2007b6b97c0425b76d41bf8405449e0740dcaa41b8e2"
+        },
+        {
+          "name": "warm-grain-10.2",
+          "time": 10.2,
+          "ssim": 0.986931,
+          "paper": "original 446de3d93d3c3007d99c2007b6b97c0425b76d41bf8405449e0740dcaa41b8e2"
+        }
+      ]
+    },
+    {
+      "version": "0.10.57",
+      "frames": [
+        {
+          "name": "blank",
+          "time": 1,
+          "ssim": 0.999592
+        },
+        {
+          "name": "from-file",
+          "time": 0.5,
+          "ssim": 0.984462
+        },
+        {
+          "name": "warm-grain-1",
+          "time": 1,
+          "ssim": 0.969353,
+          "paper": "embedded SVG"
+        },
+        {
+          "name": "warm-grain-3.5",
+          "time": 3.5,
+          "ssim": 0.972274,
+          "paper": "embedded SVG"
+        },
+        {
+          "name": "warm-grain-6",
+          "time": 6,
+          "ssim": 0.974053,
+          "paper": "embedded SVG"
+        },
+        {
+          "name": "warm-grain-10.2",
+          "time": 10.2,
+          "ssim": 0.97005,
+          "paper": "embedded SVG"
+        }
+      ]
+    }
+  ],
+  "adapters": [
+    {
+      "name": "Apple M1",
+      "backend": "Metal",
+      "exactFrames": 112,
+      "cases": [
+        "textures-clip",
+        "point",
+        "blur-backdrop-matrix",
+        "temporal",
+        "texture-updates",
+        "blend",
+        "fade",
+        "wipe",
+        "slide",
+        "iris",
+        "clockWipe",
+        "flip",
+        "cube",
+        "none"
+      ],
+      "customShader": true
+    },
+    {
+      "name": "Apple M1",
+      "backend": "Vulkan",
+      "exactFrames": 112,
+      "cases": [
+        "textures-clip",
+        "point",
+        "blur-backdrop-matrix",
+        "temporal",
+        "texture-updates",
+        "blend",
+        "fade",
+        "wipe",
+        "slide",
+        "iris",
+        "clockWipe",
+        "flip",
+        "cube",
+        "none"
+      ],
+      "customShader": true
+    },
+    {
+      "name": "Apple M1",
+      "backend": "OpenCL",
+      "exactFrames": 112,
+      "cases": [
+        "textures-clip",
+        "point",
+        "blur-backdrop-matrix",
+        "temporal",
+        "texture-updates",
+        "blend",
+        "fade",
+        "wipe",
+        "slide",
+        "iris",
+        "clockWipe",
+        "flip",
+        "cube",
+        "none"
+      ],
+      "customShader": true
+    },
+    {
+      "name": "NVIDIA L4",
+      "backend": "OpenCL",
+      "exactFrames": 112,
+      "cases": [
+        "textures-clip",
+        "point",
+        "blur-backdrop-matrix",
+        "temporal",
+        "texture-updates",
+        "blend",
+        "fade",
+        "wipe",
+        "slide",
+        "iris",
+        "clockWipe",
+        "flip",
+        "cube",
+        "none"
+      ],
+      "customShader": true
+    }
+  ],
+  "mediaFormats": [
+    {
+      "platform": "Linux",
+      "formats": [
+        "h264",
+        "h264-10bit",
+        "h265",
+        "h265-10bit",
+        "prores",
+        "prores-422",
+        "vp8",
+        "vp9",
+        "av1",
+        "ffv1",
+        "gif",
+        "qtrle",
+        "rawvideo",
+        "huffyuv",
+        "ffvhuff",
+        "mjpeg",
+        "png",
+        "audio-wav",
+        "audio-rf64",
+        "audio-flac",
+        "audio-aac",
+        "audio-m4a",
+        "audio-mp3",
+        "audio-ogg",
+        "audio-opus",
+        "audio-aif",
+        "audio-aiff",
+        "audio-pcm",
+        "still-png",
+        "still-jpg",
+        "still-webp"
+      ]
+    },
+    {
+      "platform": "Darwin",
+      "formats": [
+        "h264",
+        "h264-10bit",
+        "h265",
+        "h265-10bit",
+        "prores",
+        "prores-422",
+        "vp8",
+        "vp9",
+        "av1",
+        "ffv1",
+        "gif",
+        "qtrle",
+        "rawvideo",
+        "huffyuv",
+        "ffvhuff",
+        "mjpeg",
+        "png",
+        "audio-wav",
+        "audio-rf64",
+        "audio-flac",
+        "audio-aac",
+        "audio-m4a",
+        "audio-mp3",
+        "audio-ogg",
+        "audio-opus",
+        "audio-aif",
+        "audio-aiff",
+        "audio-pcm",
+        "still-png",
+        "still-jpg",
+        "still-webp"
+      ]
+    }
+  ],
+  "linuxStress": [
+    {
+      "width": 1080,
+      "height": 1920,
+      "frames": 900,
+      "seconds": 0.398,
+      "fps": 2260.43,
+      "peak_rss_bytes": 8433664,
+      "raw_bytes": 7464960000,
+      "first_two_sha256": "e6aee49334a08d3597157913b1cb51a92bd04b0351f27c391e056b6f0044b59c"
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "frames": 900,
+      "seconds": 2.27,
+      "fps": 396.41,
+      "peak_rss_bytes": 33337344,
+      "raw_bytes": 29859840000,
+      "first_two_sha256": "f46e0176f3ca5cd389c88a1c28a04050849255fd9f670a331ba4ecc6ade9fb5a"
+    }
+  ],
+  "replay": [
+    {
+      "engine": "hfz-linux-x86_64",
+      "binary_bytes": 196512,
+      "width": 1280,
+      "height": 720,
+      "frames": 120,
+      "rgba_sha256": "fffa42612e073a4f1f910e545059322f3c1be5111ca2439a41c8ed8665f2ca39",
+      "seconds": [
+        0.5778840499988291,
+        0.6109724039997673
+      ],
+      "median_fps": 201.87466635924352
+    },
+    {
+      "engine": "hfz-portable",
+      "binary_bytes": 376016,
+      "width": 1280,
+      "height": 720,
+      "frames": 120,
+      "rgba_sha256": "fffa42612e073a4f1f910e545059322f3c1be5111ca2439a41c8ed8665f2ca39",
+      "seconds": [
+        0.48133704101201147,
+        0.4411101250152569,
+        0.3477685000107158
+      ],
+      "median_fps": 272.0409104095026
+    }
+  ],
+  "textureOptimization": {
+    "frames": 60,
+    "before_seconds": 1.862142534000668,
+    "after_seconds": 0.220213356999011,
+    "sha256": "84617ade63cccffcf6375396f0c6af0c1a90b347f2851201bbffafdac06ed1b7"
+  },
+  "meshPixels": "2fd0759ca0568ed05f356d29530ab7f13f07aec18ccf450d3f4456fd6da9d8ed",
+  "imageDecoding": {
+    "cases": {
+      "png": 124,
+      "jpeg": 53,
+      "gif": 24,
+      "invalid": 13
+    },
+    "min_psnr": 66.98865
+  },
+  "demo": {
+    "hfz": "80a2977ea9d4f86dbd13c7092fbf4bf254f02989189c26812e42efa1af9187b6",
+    "mp4": "171b07d56a0d6c6f1f4552385b7318b808314a5a3eedaff3860bd7f13eedcce6"
+  },
+  "visualExamples": {
+    "demo": {
+      "reference": {
+        "width": 1280,
+        "height": 720,
+        "codec": "h264",
+        "frames": 120,
+        "fps": 30,
+        "duration": 4
+      },
+      "candidate": {
+        "width": 1280,
+        "height": 720,
+        "codec": "h264",
+        "frames": 120,
+        "fps": 30,
+        "duration": 4
+      },
+      "frames": 120,
+      "ssim": 0.9964660583333333,
+      "psnr": 37.695793,
+      "worst": {
+        "frame": 116,
+        "ssim": 0.995834
+      }
+    },
+    "portrait": {
+      "reference": {
+        "width": 1080,
+        "height": 1920,
+        "codec": "h264",
+        "frames": 900,
+        "fps": 30,
+        "duration": 30
+      },
+      "candidate": {
+        "width": 1080,
+        "height": 1920,
+        "codec": "h264",
+        "frames": 900,
+        "fps": 30,
+        "duration": 30
+      },
+      "frames": 900,
+      "ssim": 0.9886985755555552,
+      "psnr": 34.944842,
+      "worst": {
+        "frame": 198,
+        "ssim": 0.987952
+      }
+    }
+  }
+}

@@ -1,0 +1,67 @@
+-- Chunk ownership and effects of joining a video, including partial tails.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌/◌
+from native.Nat use mul-le-mul_left, mul_comm, add-mul
+from std.Path use ◌≡◌
+
+abbrev pub stop : ℕ → ℕ → ℕ
+stop first count = first + count
+pub segment_seek : (base i count : ℕ) → i < count → (base ≤ base + i) × (base + i < stop base count)
+segment_seek base i count h = (omega, omega)
+pub local_identity : (base i : ℕ) → base ≤ i → base + (i - base) ≡ i
+local_identity base i h = omega
+pub disjoint : (a len b i : ℕ) → stop a len ≤ b → i < len → a + i < b
+disjoint a len b i h e = omega
+pub contiguous : (base a b : ℕ) → stop (stop base a) b ≡ stop base (a + b)
+contiguous base a b = omega
+pub last_owned : (base len : ℕ) → 0 < len → stop base len - 1 - base + 1 ≡ len
+last_owned base len h = omega
+pub monotone_progress : (done n total : ℕ) → 0 < n → done + n ≤ total → (done < done + n) × (95 * (done + n) ≤ 95 * total)
+monotone_progress done n total h e = (omega, omega)
+pub running_below_complete : (n total : ℕ) → 0 < total → n ≤ total → 95 * n < 100 * total
+running_below_complete n total h e = omega
+pub cancelled_does_not_advance : (n queued : ℕ) → n + queued - queued ≡ n
+cancelled_does_not_advance n queued = omega
+pub partial_tail : (total first size : ℕ) → first < total → total ≤ first + size → (0 < total - first) × (total - first ≤ size)
+partial_tail total first size h e = (omega, omega)
+pub fixed_prefix : (i len : ℕ) → (i + 1) * len ≡ i * len + len
+fixed_prefix i len = omega (add-mul i 1 len)
+pub next_partition : (i j len : ℕ) → i < j → i * len + len ≤ j * len
+next_partition i j len h =
+  let step : i + 1 ≤ j = omega in
+  omega (mul-le-mul_left len step, mul_comm len (i + 1), mul_comm len j, fixed_prefix i len)
+pub range_phase : (base chunk i end : ℕ) → base ≤ chunk → chunk ≤ i → i < end → chunk - base + (i - chunk) ≡ i - base
+range_phase base chunk i end h1 h2 h3 = omega
+pub payload_size : (stride count : ℕ) → stride * count ≤ 536870912 → stride * count * 2 ≤ 1073741824
+payload_size stride count h = omega
+pub short_read : (want seen packet : ℕ) → seen + packet ≤ want → want - seen - packet ≡ want - (seen + packet)
+short_read want seen packet h = omega
+abbrev pub base64_size : ℕ → ℕ
+base64_size n = (n + 2) / 3 * 4
+pub upload_bound : (n : ℕ) → n ≤ 100663296 → base64_size n ≤ 134217728
+upload_bound n h = omega
+pub quartet_padding : (n : ℕ) → n ≤ (n + 2) / 3 * 3
+quartet_padding n = omega
+pub tmpfs_room : (input result : ℕ) → input ≤ 100663296 → result ≤ 536870912 → input + result ≤ 1073741824
+tmpfs_room input result a b = omega
+pub reserve_queue : (active pending capacity : ℕ) → active + pending < capacity → active + (pending + 1) ≤ capacity
+reserve_queue active pending capacity h = omega
+pub start_job : (active pending : ℕ) → 0 < pending → active + 1 + (pending - 1) ≡ active + pending
+start_job active pending h = omega
+pub finish_job : (active finished queued : ℕ) → 0 < active → active - 1 + (finished + 1) + queued ≡ active + finished + queued
+finish_job active finished queued h = omega
+pub authorization_window : (issued now ttl : ℕ) → issued ≤ now → now < issued + ttl → now - issued < ttl
+authorization_window issued now ttl h e = omega
+pub prefix_retention : (saved age limit : ℕ) → saved + limit ≤ saved + age → limit ≤ age
+prefix_retention saved age limit h = omega
+pub clip_limit : (at dur n : ℕ) → at + dur ≤ n → n ≤ 10000000 → at + dur < 4294967296
+clip_limit at dur n h e = omega
+pub timecode_frame : (n : ℕ) → (n * 1000 + 15) / 30 - (n * 1000) / 30 ≤ 1
+timecode_frame n = omega
+pub webm_block : (cluster time : ℕ) → cluster ≤ time → time - cluster ≤ 30000 → time - cluster < 32768
+webm_block cluster time h e = omega
+pub ebml_header : (n : ℕ) → n < 127 → n + 128 < 255
+ebml_header n h = omega
+pub iso_box : (base length total : ℕ) → 8 ≤ length → base + length ≤ total → base + 7 < total
+iso_box base length total h e = omega
+pub co64_read : (start count i stop : ℕ) → start + count * 8 ≤ stop → i < count → start + i * 8 + 7 < stop
+co64_read start count i stop h e = omega

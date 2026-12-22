@@ -1,0 +1,323 @@
+{
+  "machine": {
+    "versions": {
+      "hfz": "0.3.1",
+      "stock": "0.10.57",
+      "ffmpeg": "ffmpeg version 5.1.9-0+deb12u1 Copyright (c) 2000-2026 the FFmpeg developers",
+      "node": "v22.23.5"
+    },
+    "driver": {
+      "backend": "OpenCL",
+      "deviceType": "Gpu",
+      "driver": "620.70.10",
+      "hardware": true,
+      "maxStorage": 5928173568,
+      "name": "NVIDIA L4",
+      "version": "OpenCL 3.0 CUDA"
+    },
+    "cores": 8,
+    "memoryGiB": 16,
+    "route": "native",
+    "features": [
+      "GSAP",
+      "flex",
+      "audio"
+    ],
+    "binaries": {
+      "HFZ_ENGINE": "4e9f85cc5b96768078aa8c4640573ce00946a8af28c72c52f7f1c410a2a66634",
+      "HFZ_GPU_BIN": "c2ac1d6bfc6f4464ce382679ef828005b6dcb4ea64fa3f6a95954835b765dc50"
+    },
+    "sourceSha256": "d8e666bebac2ef75543b9f78e620f9a0a55462c870e4634dda887abd6ecc9efd",
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
+    "count": 1480,
+    "duration": 49.3192
+  },
+  "crf": 16,
+  "series": {
+    "full": {
+      "arms": {
+        "stock": {
+          "seconds": [
+            56.812901935000006,
+            55.326983039,
+            56.029730325
+          ],
+          "medianSeconds": 56.029730325,
+          "frames": 1480,
+          "firstBytes": 7136061,
+          "costUSD": 0.01939873774363333,
+          "backend": "hyperframes",
+          "transfer": "official",
+          "sha256": [
+            "4ae47d3c7e9a36db89bff92248e220966a2d7503ffef5518b4bf331f3ecfeed4",
+            "6013d34fe232896deb07353487d984718c20e2a66693ebbba23b4df79915f847",
+            "b2fb79867b3a8db564217c1938454bb8d3b8c896da5df51590cadcbf658663ae"
+          ]
+        },
+        "gpu": {
+          "seconds": [
+            24.12245041700001,
+            24.113850831000008,
+            25.019009607999976
+          ],
+          "medianSeconds": 24.12245041700001,
+          "frames": 1480,
+          "firstBytes": 4854466,
+          "costUSD": 0.008351728388819115,
+          "backend": "opencl",
+          "transfer": "direct",
+          "sha256": [
+            "2926f68431ae57aa50755c0cc66263e4266bde16bdd1fd0aa1b0bf3067f61be9",
+            "2926f68431ae57aa50755c0cc66263e4266bde16bdd1fd0aa1b0bf3067f61be9",
+            "2926f68431ae57aa50755c0cc66263e4266bde16bdd1fd0aa1b0bf3067f61be9"
+          ]
+        },
+        "buffered": {
+          "seconds": [
+            49.12255622699999,
+            47.29389382300002,
+            50.705066165000005
+          ],
+          "medianSeconds": 49.12255622699999,
+          "frames": 1480,
+          "firstBytes": 4854466,
+          "costUSD": 0.017007320578147998,
+          "backend": "opencl",
+          "transfer": "buffered",
+          "sha256": [
+            "2926f68431ae57aa50755c0cc66263e4266bde16bdd1fd0aa1b0bf3067f61be9",
+            "2926f68431ae57aa50755c0cc66263e4266bde16bdd1fd0aa1b0bf3067f61be9",
+            "2926f68431ae57aa50755c0cc66263e4266bde16bdd1fd0aa1b0bf3067f61be9"
+          ]
+        }
+      },
+      "speedup": 2.32272133868762,
+      "percentSaved": 56.94705243613002,
+      "frames": 1480,
+      "duration": 49.333333333333336
+    },
+    "prefix": {
+      "arms": {
+        "stock": {
+          "seconds": [
+            14.330179009999995,
+            13.493977287000007,
+            14.242825615000015
+          ],
+          "medianSeconds": 14.242825615000015,
+          "frames": 120,
+          "firstBytes": 451459,
+          "costUSD": 0.004931182735148894,
+          "backend": "hyperframes",
+          "transfer": "official",
+          "sha256": [
+            "d84a14b4913a2529a72b48b63576c6b7a87645e268a68e2689ffe76fcadd6a4e",
+            "d84a14b4913a2529a72b48b63576c6b7a87645e268a68e2689ffe76fcadd6a4e",
+            "d84a14b4913a2529a72b48b63576c6b7a87645e268a68e2689ffe76fcadd6a4e"
+          ]
+        },
+        "gpu": {
+          "seconds": [
+            5.833757245000015,
+            5.975354729999992,
+            4.99842567799999
+          ],
+          "medianSeconds": 5.833757245000015,
+          "frames": 120,
+          "firstBytes": 229286,
+          "costUSD": 0.002019776397268894,
+          "backend": "opencl",
+          "transfer": "direct",
+          "sha256": [
+            "548e43a4d5018f7811012711fce60f7465b683fca18c7a09db4c0e5787572283",
+            "548e43a4d5018f7811012711fce60f7465b683fca18c7a09db4c0e5787572283",
+            "548e43a4d5018f7811012711fce60f7465b683fca18c7a09db4c0e5787572283"
+          ]
+        },
+        "buffered": {
+          "seconds": [
+            7.015680238999948,
+            6.693870478999997,
+            6.653901598999994
+          ],
+          "medianSeconds": 6.693870478999997,
+          "frames": 120,
+          "firstBytes": 229286,
+          "costUSD": 0.0023175667125071102,
+          "backend": "opencl",
+          "transfer": "buffered",
+          "sha256": [
+            "548e43a4d5018f7811012711fce60f7465b683fca18c7a09db4c0e5787572283",
+            "548e43a4d5018f7811012711fce60f7465b683fca18c7a09db4c0e5787572283",
+            "548e43a4d5018f7811012711fce60f7465b683fca18c7a09db4c0e5787572283"
+          ]
+        }
+      },
+      "speedup": 2.4414498267316875,
+      "percentSaved": 59.04073108319097,
+      "frames": 120,
+      "duration": 4.0
+    }
+  },
+  "pricing": {
+    "hourUSD": 1.2464,
+    "rates": {
+      "cpu_hour_cost": 0.0473,
+      "gpu_hour_cost_l4": 0.74,
+      "mem_gib_hour_cost": 0.008
+    }
+  },
+  "diagnostics": {
+    "prepare": {
+      "seconds": 19.692419514999983
+    },
+    "replay": {
+      "seconds": 40.87189718899998
+    },
+    "preparedGPU": {
+      "seconds": 8.301090730000055,
+      "bytes": 89530072,
+      "rgbaBytes": 12275712000
+    }
+  },
+  "image": {
+    "frames": 1480,
+    "samePts": true,
+    "reference": {
+      "codec_name": "h264",
+      "width": 1080,
+      "height": 1920,
+      "pix_fmt": "yuv420p",
+      "color_range": "tv",
+      "color_space": "bt709",
+      "r_frame_rate": "30/1",
+      "time_base": "1/15360",
+      "start_time": "0.000000",
+      "duration": "49.333333",
+      "nb_frames": "1480"
+    },
+    "comparison": {
+      "codec_name": "h264",
+      "width": 1080,
+      "height": 1920,
+      "pix_fmt": "yuv420p",
+      "color_range": "tv",
+      "color_space": "bt709",
+      "r_frame_rate": "30/1",
+      "time_base": "1/15360",
+      "start_time": "0.000000",
+      "duration": "49.333333",
+      "nb_frames": "1480"
+    },
+    "sha256": [
+      "4ae47d3c7e9a36db89bff92248e220966a2d7503ffef5518b4bf331f3ecfeed4",
+      "2926f68431ae57aa50755c0cc66263e4266bde16bdd1fd0aa1b0bf3067f61be9"
+    ],
+    "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+    "vmafModel": "vmaf_v0.6.1",
+    "ssim": {
+      "mean": 0.9734224445945947,
+      "median": 0.9749445,
+      "minimum": 0.948953,
+      "maximum": 0.993,
+      "p05": 0.957078,
+      "p95": 0.991006,
+      "worstFrame": 941
+    },
+    "ssimY": {
+      "mean": 0.9684116385135135,
+      "median": 0.970867,
+      "minimum": 0.940239,
+      "maximum": 0.990997,
+      "p05": 0.949908,
+      "p95": 0.989694,
+      "worstFrame": 941
+    },
+    "vmaf": {
+      "mean": 51.72163448716217,
+      "median": 52.1650495,
+      "minimum": 28.848367,
+      "maximum": 79.03526,
+      "p05": 33.448954,
+      "p95": 66.337182,
+      "worstFrame": 1302
+    },
+    "meanAbsY": {
+      "mean": 2.1404377202702705,
+      "median": 2.0310449999999998,
+      "minimum": 0.821214,
+      "maximum": 3.61681,
+      "p05": 0.90486,
+      "p95": 3.09501,
+      "worstFrame": 941
+    },
+    "pctY16": {
+      "mean": 2.001179747297297,
+      "median": 2.021459,
+      "minimum": 0.307388,
+      "maximum": 3.796922,
+      "p05": 0.588059,
+      "p95": 3.160686,
+      "worstFrame": 941
+    },
+    "psnrDb": 27.099311392968964,
+    "ssimBelow": {
+      "0.9": 0,
+      "0.95": 1,
+      "0.97": 693,
+      "0.99": 1323
+    },
+    "audio": {
+      "rate": 16000,
+      "referenceSamples": 789504,
+      "testSamples": 789328,
+      "durationDiffMs": -11.0,
+      "alignedCorrelation": 0.999879771695391,
+      "windows": [
+        {
+          "center": 2.25,
+          "lagMs": 0.0,
+          "correlation": 0.9998746989998376
+        },
+        {
+          "center": 13.45825,
+          "lagMs": 0.0,
+          "correlation": 0.9998660777198102
+        },
+        {
+          "center": 24.6665,
+          "lagMs": 0.0,
+          "correlation": 0.9998962460890825
+        },
+        {
+          "center": 35.87475,
+          "lagMs": 0.0,
+          "correlation": 0.9998698551267621
+        },
+        {
+          "center": 47.083,
+          "lagMs": 0.0,
+          "correlation": 0.9998900641892875
+        }
+      ]
+    }
+  },
+  "method": {
+    "reference": "Hyperframes CLI, automatic workers and browser GPU selection",
+    "candidate": "HF Zero, OpenCL hardware replay, direct pipe to FFmpeg",
+    "metricPair": "First full render of each engine, decoded at the original PTS",
+    "elapsed": "Cold CLI start through closed MP4. Excludes provisioning, upload, probing and transfer.",
+    "cost": "Per-render estimate based on wall time and requested resources. Excludes credits, setup, downloads and QA."
+  },
+  "edges": {
+    "frames": 1480,
+    "pixels": 3068928000,
+    "changed": 61414770,
+    "edgeArea": 238167375,
+    "changedOnEdge": 60455555,
+    "edgePercent": 7.760604843124375,
+    "errorSharePercent": 98.43813629848324
+  }
+}

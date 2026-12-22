@@ -1,0 +1,29 @@
+#![dialect(Rust)]
+use crate::{gif, jpeg, png, receive, send};
+
+pub fn render() {
+    let mut header = [0u8; 4];
+    receive(&mut header);
+    let n = u32::from_le_bytes(header) as usize;
+    if n < 12 || n > 134217728 {
+        send(b"BADF");
+        return;
+    }
+    let mut data = vec![0u8; n];
+    receive(&mut data);
+    if data[0] == 137 {
+        if !png::decode(&data) {
+            send(b"PNGF");
+        }
+    } else if data[0] == 255 {
+        if !jpeg::decode(&data) {
+            send(b"JPGF");
+        }
+    } else if data[0] == 71 {
+        if !gif::decode(&data) {
+            send(b"GIFF");
+        }
+    } else {
+        send(b"BADF");
+    }
+}

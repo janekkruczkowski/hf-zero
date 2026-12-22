@@ -1,0 +1,6 @@
+**
+!cloud/
+!cloud/*.mjs
+!sdk/
+!sdk/player/
+!sdk/player/*.mjs

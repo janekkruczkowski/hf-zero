@@ -1,0 +1,15 @@
+[package]
+name = "hfz-gpu"
+version = "0.3.0"
+edition = "2021"
+
+[dependencies]
+wgpu = {version = "24", features = ["vulkan-portability", "wgsl"]}
+pollster = "0.3"
+bytemuck = "1"
+serde_json = "1"
+opencl3 = "0.12"
+
+[profile.release]
+opt-level = 3
+overflow-checks = true

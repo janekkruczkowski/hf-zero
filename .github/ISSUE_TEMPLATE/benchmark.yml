@@ -1,0 +1,28 @@
+name: Share a local benchmark
+description: Compare timing and image similarity on a bundled example.
+title: "[Benchmark] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        From a source or bundle checkout, follow the README setup and run `pnpm benchmark:share`.
+        Please include slow runs and mismatches. The generated Markdown uses a bundled example.
+        Keep private projects, signed URLs, raw logs, credentials and embedded video reports out of public issues.
+  - type: textarea
+    id: result
+    attributes:
+      label: Results table
+      description: Paste the contents of the generated build/benchmark-*.md file after reviewing it.
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: CPU or GPU model
+      description: Include the model only. Omit machine names and serial numbers.
+      placeholder: Apple M1
+  - type: textarea
+    id: notes
+    attributes:
+      label: What changed or looked wrong?
+      description: Mention unusual settings, an unexpected timing or a frame number.

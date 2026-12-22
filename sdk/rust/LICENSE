@@ -1,0 +1,80 @@
+HF Zero Community License 1.0
+Copyright (c) 2026 HF Zero copyright holders
+
+1. Scope
+
+"Software" means the original HF Zero code and documentation that the
+copyright holders make available under this license. It includes modified
+versions of that code. Third-party components keep their own licenses.
+
+"Customer" means a person or organization outside your organization.
+Personnel and contractors acting solely on behalf of your organization
+in its internal operations are internal users.
+
+"Paid Rendering Service" means an offering through which you or a party
+acting for you do both of the following
+
+(a) provide Customers with on-demand access to the Software's rendering,
+    composition or media export capabilities over a network, directly or
+    indirectly, letting them use their own inputs, select parameters or
+    templates, submit jobs or otherwise control generation of their output
+(b) monetize that access, including through usage fees, subscriptions,
+    credits, advertising tied to the offering, a bundled paid product,
+    white-label agreements or revenue sharing.
+
+A service can qualify even when the Software is modified, invisible to
+Customers, combined with AI models, or accessed through an intermediary.
+Free tiers and trials of the same monetized offering are included.
+Ordinary charges for general-purpose infrastructure used by someone
+running their own copy do not by themselves constitute such a service.
+
+2. Permission
+
+Subject to these terms, each copyright holder grants you a worldwide,
+non-exclusive, royalty-free license to use, copy, modify, display and
+distribute the Software, in source or binary form, for any purpose
+other than providing a Paid Rendering Service.
+
+This grant includes personal and business use regardless of staff count
+or revenue, internal automation on local or rented machines, agency work,
+consulting, making and selling finished media, and genuinely unmonetized
+public services. Providing a client with finished media, discussing a
+brief, receiving assets, collecting feedback and delivering revisions
+as part of a production engagement do not by themselves give the client
+on-demand access to rendering.
+
+This license imposes no fee or restriction on the use, sale or distribution
+of rendered media. It grants no rights in third-party assets or data.
+The service restriction applies to how the Software is operated, even
+when the Customer only downloads the resulting file.
+
+3. Paid Rendering Services
+
+This license does not grant permission to provide a Paid Rendering Service.
+Before doing so, obtain a separate written paid service license from the
+copyright holders or their authorized licensing representative. No fee
+schedule or service rights are implied by access to the source code.
+
+4. Redistribution
+
+Keep the copyright notices and this license with copies or substantial
+portions of the Software. Identify your changes to distributed versions.
+Pass these terms on for the HF Zero code in any distribution. You may
+license your own independent code separately. Do not imply endorsement
+or offer service rights on behalf of the copyright holders.
+This license grants no trademark rights.
+
+5. Termination and warranty
+
+Your rights under this license terminate if you breach its terms. They
+are reinstated if you cure the breach within 30 days of first becoming
+aware of it, unless you previously had rights reinstated under this
+provision. Reinstatement does not waive claims for past violations.
+
+To the fullest extent permitted by applicable law, the Software is
+provided "as is", without warranties of any kind, express or implied,
+including merchantability, fitness for a particular purpose and
+non-infringement. To the fullest extent permitted by applicable law,
+the copyright holders and contributors have no liability for damages
+or other claims arising from the Software or its use. Nothing in this
+license limits rights or liability that cannot lawfully be limited.

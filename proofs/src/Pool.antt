@@ -1,0 +1,52 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌, ◌/◌
+from native.Nat use mul-le-mul_left, mul-le-mul_right, add-mul, mul_comm
+from std.Path use ◌≡◌
+
+-- Pixel addresses are relative to the start of the currently active slab.
+abbrev pub bytes : ℕ → ℕ → ℕ
+bytes w h = 4 * (w * h)
+
+abbrev pub index : ℕ → ℕ → ℕ → ℕ
+index w x y = 4 * (x + w * y)
+
+pub layout_cap : (w h : ℕ) → w ≤ 8192 → h ≤ 8192 → bytes w h ≤ 268435456
+layout_cap w h hw hh = omega (mul-le-mul_right h hw, mul-le-mul_left 8192 hh)
+
+pub last_channel : (w h x y : ℕ) → x < w → y < h → index w x y + 3 < bytes w h
+last_channel w h x y hx hy =
+  let step : y + 1 ≤ h = omega in
+  omega (mul-le-mul_right w step, add-mul y 1 w, mul_comm y w, mul_comm h w)
+
+pub rgba_aligned : (w x y : ℕ) → index w x y % 4 ≡ 0
+rgba_aligned w x y = omega
+
+pub adjacent_columns : (w x y : ℕ) → index w (x + 1) y ≡ index w x y + 4
+adjacent_columns w x y = omega
+
+pub row_stride : (w x y : ℕ) → index w x (y + 1) ≡ index w x y + 4 * w
+row_stride w x y = omega (add-mul y 1 w, mul_comm (y + 1) w, mul_comm y w)
+
+-- Lease offsets use whole pages. The final page may be only partially used.
+abbrev pub pages : ℕ → ℕ
+pages n = (n + 4095) / 4096
+pub page_fit : (n : ℕ) → n ≤ 4096 * pages n
+page_fit n = omega
+pub page_slack : (n : ℕ) → 4096 * pages n - n < 4096
+page_slack n = omega
+pub pages_monotone : (n m : ℕ) → n ≤ m → pages n ≤ pages m
+pages_monotone n m h = omega
+
+abbrev pub charged : ℕ → ℕ → ℕ
+charged busy free = busy + free
+pub borrow_cached : (busy free : ℕ) → 0 < free → charged (busy + 1) (free - 1) ≡ charged busy free
+borrow_cached busy free h = omega
+pub recycle : (busy free : ℕ) → 0 < busy → charged (busy - 1) (free + 1) ≡ charged busy free
+recycle busy free h = omega
+pub grow_bounded : (busy limit : ℕ) → busy < limit → charged (busy + 1) 0 ≤ limit
+grow_bounded busy limit h = omega
+pub independent : (offset n gap m : ℕ) → 0 < m → offset + n ≤ offset + n + gap + m - 1
+independent offset n gap m hm = omega
+pub group_depth : (depth : ℕ) → depth < 32 → depth + 1 ≤ 32
+group_depth depth h = omega
+pub texture_update : (used len : ℕ) → len ≤ used → used ≤ 268435456 → used - len + len ≤ 268435456
+texture_update used len h1 h2 = omega

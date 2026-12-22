@@ -1,0 +1,73 @@
+-- Bounds for the stereo mixer and the streaming WSOLA search in audio.rt.
+-- Signed PCM is modeled by the magnitude of an individual sample.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌/◌
+from native.Nat use mul-le-mul_right
+from std.Path use ◌≡◌
+
+abbrev pub stereo_bytes : ℕ → ℕ
+stereo_bytes n = n * 4
+pub block_fits : (n : ℕ) → n ≤ 4096 → stereo_bytes n ≤ 16384
+block_fits n h = omega
+pub pcm_right_fits : (i n : ℕ) → i < n → (i * 2 + 1) * 2 + 1 < stereo_bytes n
+pcm_right_fits i n h = omega
+pub pcm_separate : (i j : ℕ) → i < j → i * 4 + 3 < j * 4
+pcm_separate i j h = omega
+pub interleave : (sample n : ℕ) → sample < 2 * n → sample * 2 + 2 ≤ stereo_bytes n
+interleave sample n h = omega
+pub mixer_lane : (start len i n : ℕ) → start + len ≤ n → i < len → n ≤ 4096 → 2 * (start + i) + 1 < 8192
+mixer_lane start len i n h e hn = omega
+pub ramp_position : (i off len dur : ℕ) → off + len ≤ dur → i < len → off + i < dur
+ramp_position i off len dur h e = omega
+pub fade_in_denominator : (t fade : ℕ) → t < fade → 0 < fade
+fade_in_denominator t fade h = omega
+pub fade_out_denominator : (t dur fade : ℕ) → dur - t < fade → 0 < fade
+fade_out_denominator t dur fade h = omega
+pub ramp_bound : (level t : ℕ) → level ≤ 16777216 → t < 4294967296 → level * t < 9223372036854775808
+ramp_bound level t h e = omega (mul-le-mul_right t h)
+pub pcm_gain : (sample gain : ℕ) → sample ≤ 32768 → gain ≤ 16777216 → sample * gain ≤ 549755813888
+pcm_gain sample gain hs hg = omega (mul-le-mul_right gain hs)
+pub channel_step : (sum n term : ℕ) → sum ≤ n * 549755813888 → term ≤ 549755813888 → sum + term ≤ (n + 1) * 549755813888
+channel_step sum n term h e = omega
+pub channel_safe : (sum n : ℕ) → sum ≤ n * 549755813888 → n ≤ 256 → sum < 9223372036854775808
+channel_safe sum n h e = omega
+pub full_gain : (sample : ℕ) → sample * 65536 / 65536 ≡ sample
+full_gain sample = omega
+
+abbrev pub window : ℕ → ℕ
+window hop = 2 * (hop + hop / 2)
+pub search_span : (hop : ℕ) → hop ≤ 480 → window hop ≤ 1440
+search_span hop h = omega
+pub search_key : (hop low nominal high : ℕ) → low ≤ nominal → nominal ≤ high → nominal ≤ low + hop / 2 → high ≤ nominal + hop / 2 → high + 2 * hop - low ≤ window hop
+search_key hop low nominal high h1 h2 h3 h4 = omega
+pub shift_bounded : (low high k hop : ℕ) → low ≤ high → k ≤ high - low → k + 2 * hop ≤ high + 2 * hop - low
+shift_bounded low high k hop h k0 = omega
+pub overlap_offset : (shift j hop : ℕ) → j < 2 * hop → 2 * shift + j < 2 * (shift + hop)
+overlap_offset shift j hop h = omega
+pub retained_tail : (shift hop : ℕ) → (shift + hop) * 4 + hop * 4 ≡ stereo_bytes (shift + 2 * hop)
+retained_tail shift hop = omega
+pub overlap_position : (j n hop : ℕ) → j < 2 * n → n ≤ hop → j / 2 < hop
+overlap_position j n hop h e = omega
+pub complementary_weights : (i hop : ℕ) → i ≤ hop → (hop - i) + i ≡ hop
+complementary_weights i hop h = omega
+pub crossfade_headroom : (a b k hop : ℕ) → a ≤ 32768 → b ≤ 32768 → k ≤ hop → a * (hop - k) + b * k ≤ 32768 * hop
+crossfade_headroom a b k hop ha hb hk = omega (mul-le-mul_right (hop - k) ha, mul-le-mul_right k hb)
+pub correlation_term : (l r : ℕ) → l ≤ 32768 → r ≤ 32768 → l * l + r * r ≤ 2147483648
+correlation_term l r hl hr = omega (mul-le-mul_right l hl, mul-le-mul_right r hr)
+pub correlation_total : (energy n : ℕ) → energy ≤ 2147483648 * n → n ≤ 480 → energy < 9223372036854775808
+correlation_total energy n h e = omega
+pub read_slide : (base prior end k : ℕ) → prior ≤ base → k < (end - base) * 4 → k + (base - prior) * 4 < (end - prior) * 4
+read_slide base prior end k h e = omega
+pub read_tail : (base read end : ℕ) → base ≤ read → read ≤ end → (end - base) * 4 - (read - base) * 4 ≡ stereo_bytes (end - read)
+read_tail base read end h e = omega
+pub product_safe : (i n : ℕ) → i ≤ 4294967295 → n ≤ 4294967295 → i * n < 18446744073709551616
+product_safe i n hi hn = omega (mul-le-mul_right n hi)
+pub remaining : (n read : ℕ) → read ≤ n → stereo_bytes read + stereo_bytes (n - read) ≡ stereo_bytes n
+remaining n read h = omega
+pub release_step : (want gain : ℕ) → gain < want → gain + (want - gain + 2399) / 2400 ≤ want
+release_step want gain h = omega
+pub release_progress : (want gain : ℕ) → gain < want → gain < gain + (want - gain + 2399) / 2400
+release_progress want gain h = omega
+pub riff_ceiling : (n : ℕ) → n < 1073741805 → stereo_bytes n + 76 < 4294967296
+riff_ceiling n h = omega
+pub rf64_wide : (n : ℕ) → 1073741824 ≤ n → 4294967296 ≤ stereo_bytes n
+rf64_wide n h = omega

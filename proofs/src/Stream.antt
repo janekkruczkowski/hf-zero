@@ -1,0 +1,60 @@
+-- Span indexing, pixel addresses, read windows and texture lifetimes in HFZ1.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌, ◌/◌
+from std.Path use ◌≡◌
+
+abbrev pub advance : ℕ → ℕ → ℕ
+advance cursor words = cursor + words * 4
+pub header_extent : advance 0 4 ≡ 16
+header_extent = omega
+pub command_aligned : (start words : ℕ) → start % 4 ≡ 0 → advance start words % 4 ≡ 0
+command_aligned start words h = omega
+pub command_progress : (cursor count : ℕ) → 0 < count → cursor < advance cursor count
+command_progress cursor count h = omega
+pub command_join : (cursor k m : ℕ) → advance (advance cursor k) m ≡ advance cursor (k + m)
+command_join cursor k m = omega
+pub command_read : (cursor n limit i : ℕ) → advance cursor n ≤ limit → i < n → advance cursor i + 3 < limit
+command_read cursor n limit i h e = omega
+pub command_stream : (base first last n : ℕ) → first ≤ last → last ≤ n → advance base last - advance base first ≡ 4 * (last - first)
+command_stream base first last n h e = omega
+pub image_payload : (base n : ℕ) → advance (advance base 3) n ≡ advance base (3 + n)
+image_payload base n = omega
+pub update_reuses : (base n : ℕ) → advance base (2 + n) + 4 ≡ advance base (3 + n)
+update_reuses base n = omega
+pub texture_id : (id n : ℕ) → 0 < id → id ≤ n → id - 1 < n
+texture_id id n h e = omega
+pub asset_limit : (n : ℕ) → n < 65536 → n + 1 ≤ 65536
+asset_limit n h = omega
+pub sampler_words : (i : ℕ) → i < 16 → i + 5 < 21
+sampler_words i h = omega
+pub matrix_extent : (row column : ℕ) → row < 4 → column < 5 → 5 + row * 5 + column < 25
+matrix_extent row column h e = omega
+pub matrix_nonalias : (i j column : ℕ) → i < j → column < 5 → i * 5 + column < j * 5
+matrix_nonalias i j column h e = omega
+abbrev pub taps : ℕ → ℕ
+taps radius = radius * 2 + 1
+pub center_tap : (radius : ℕ) → radius < taps radius
+center_tap radius = omega
+pub tap_budget : (radius : ℕ) → radius ≤ 128 → taps radius ≤ 257
+tap_budget radius h = omega
+pub right_tap : (r k : ℕ) → k ≤ r → 7 + r + k < 7 + taps r
+right_tap r k h = omega
+pub left_tap : (r k : ℕ) → k ≤ r → (7 ≤ 7 + r - k) × (7 + r - k < 7 + taps r)
+left_tap r k h = (omega, omega)
+pub tap_byte_count : (r : ℕ) → advance 0 (2 + taps r) ≡ 12 + r * 8
+tap_byte_count r = omega
+pub push_pop : (depth : ℕ) → depth + 1 - 1 ≡ depth
+push_pop depth = omega
+pub surface_transition : (depth : ℕ) → 0 < depth → depth < 33 → depth - 1 < 32
+surface_transition depth h e = omega
+pub read_window : (a b n i : ℕ) → a ≤ i → i < b → b ≤ n → i - a < b - a
+read_window a b n i h e f = omega
+pub read_chunks : (at n m : ℕ) → n ≤ m → at + n + (m - n) ≡ at + m
+read_chunks at n m h = omega
+pub select_prior : (asset pos cut next : ℕ) → asset ≤ pos → pos < cut → cut ≤ next → (asset < cut) × (pos < next)
+select_prior asset pos cut next h e f = (omega, omega)
+pub bisect_step : (lo hi : ℕ) → lo + 1 < hi → (lo < (lo + hi) / 2) × ((lo + hi) / 2 < hi)
+bisect_step lo hi h = (omega, omega)
+pub cache_slide : (count max : ℕ) → count ≤ max → 0 < max → count + 1 - 1 ≤ max
+cache_slide count max h e = omega
+pub timestamp_origin : (index first rate : ℕ) → first ≤ index → (index - first + first) * rate ≡ index * rate
+timestamp_origin index first rate h = grind

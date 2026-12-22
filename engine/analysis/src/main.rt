@@ -1,0 +1,31 @@
+#![dialect(Rust)]
+#![targets("x86_64-linux")]
+
+use core::simd::prelude::{f32x8 as Lanes, i32x8 as Levels};
+mod dsp;
+
+fn receive(mut buf: &mut [u8]) {
+    while !buf.is_empty() {
+        let n = match std::io::read(0, buf) {
+            Ok(count) => count,
+            Err(_) => panic!("stream error"),
+        };
+        assert!(n > 0);
+        buf = buf.split_at_mut(n).1;
+    }
+}
+
+fn send(mut buf: &[u8]) {
+    while !buf.is_empty() {
+        let n = match std::io::write(1, buf) {
+            Ok(count) => count,
+            Err(_) => panic!("stream error"),
+        };
+        assert!(n > 0);
+        buf = buf.split_at(n).1;
+    }
+}
+
+fn main() {
+    dsp::render();
+}

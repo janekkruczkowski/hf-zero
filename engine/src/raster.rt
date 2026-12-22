@@ -1,0 +1,880 @@
+#![dialect(Rust)]
+
+// HFZ1 streams little-endian commands. Only textures persist across frames.
+use crate::{receive, send};
+
+struct Texture {
+    width: usize,
+    height: usize,
+    pixels: Vec<u8>,
+}
+
+fn word() -> u32 {
+    let mut b = [0u8; 4];
+    receive(&mut b);
+    u32::from_le_bytes(b)
+}
+
+fn dimension() -> usize {
+    let n = word() as usize;
+    assert!(n > 0 && n <= 8192);
+    n
+}
+
+// Destination is premultiplied RGBA. Sources use straight alpha.
+fn over(dst: &mut [u8], i: usize, src: &[u8], j: usize, opacity: u32) {
+    let a = (src[j + 3] as u32 * opacity + 127) / 255;
+    if a == 0 {
+        return;
+    }
+    if a == 255 {
+        dst[i] = src[j];
+        dst[i + 1] = src[j + 1];
+        dst[i + 2] = src[j + 2];
+        dst[i + 3] = 255;
+        return;
+    }
+    let mut k = 0;
+    while k < 3 {
+        dst[i + k] = ((src[j + k] as u32 * a + dst[i + k] as u32 * (255 - a) + 127) / 255) as u8;
+        k += 1;
+    }
+    dst[i + 3] = (a + (dst[i + 3] as u32 * (255 - a) + 127) / 255) as u8;
+}
+
+// A bounded page-aligned accounting pool. Moving a Vec transfers its handle,
+// never its stored pixels. Released slabs are recycled by the next group.
+struct Surfaces {
+    bytes: usize,
+    pages: usize,
+    reserved: usize,
+    free: Vec<Vec<u8>>,
+}
+impl Surfaces {
+    fn new(bytes: usize) -> Self {
+        Self {
+            bytes,
+            pages: (bytes + 4095) / 4096,
+            reserved: 0,
+            free: Vec::new(),
+        }
+    }
+    fn take(&mut self, clear: bool) -> Vec<u8> {
+        if let Some(mut page) = self.free.pop() {
+            if clear {
+                page.fill(0);
+            }
+            page
+        } else {
+            let size = self.pages * 4096;
+            assert!(self.reserved + size <= 536870912);
+            self.reserved += size;
+            let mut data = Vec::with_capacity(size);
+            data.resize(self.bytes, 0u8);
+            data
+        }
+    }
+    fn release(&mut self, page: Vec<u8>) {
+        assert!(page.len() == self.bytes);
+        self.free.push(page);
+    }
+}
+
+// Coverage of a rounded box in local coordinates measured in screen pixels.
+fn coverage(u: f64, v: f64, w: f64, h: f64, r: f64, px: f64, py: f64) -> f64 {
+    let x = if u < w - u { u } else { w - u };
+    let y = if v < h - v { v } else { h - v };
+    if x >= r || y >= r {
+        return unit(0.5 + x / px) * unit(0.5 + y / py);
+    }
+    let dx = r - x;
+    let dy = r - y;
+    let len = (dx * dx + dy * dy).sqrt();
+    let scale = ((dx * px) * (dx * px) + (dy * py) * (dy * py)).sqrt();
+    if scale == 0.0 {
+        return 1.0;
+    }
+    unit(0.5 + (r - len) * len / scale)
+}
+
+fn neighbors(q: f64, size: usize) -> (usize, usize, u32) {
+    if q <= 0.0 {
+        return (0, 0, 0);
+    }
+    let last = size - 1;
+    if q >= last as f64 {
+        return (last, last, 0);
+    }
+    let x = q as usize;
+    (x, x + 1, ((q - x as f64) * 256.0 + 0.5) as u32)
+}
+
+// Bilinear reconstruction in premultiplied space prevents transparent texel colors
+// from leaking into the edge. Round only after summing four weights.
+fn sample(dst: &mut [u8], i: usize, tex: &Texture, u: f64, v: f64, opacity: u32) {
+    let (x, x1, fx) = neighbors(u * tex.width as f64 - 0.5, tex.width);
+    let (y, y1, fy) = neighbors(v * tex.height as f64 - 0.5, tex.height);
+    let start = 4 * (y * tex.width + x);
+    if fx == 0 && fy == 0 {
+        over(dst, i, &tex.pixels, start, opacity);
+        return;
+    }
+    let ids = [
+        start,
+        4 * (y * tex.width + x1),
+        4 * (y1 * tex.width + x),
+        4 * (y1 * tex.width + x1),
+    ];
+    let weight = [
+        (256 - fx) * (256 - fy),
+        fx * (256 - fy),
+        (256 - fx) * fy,
+        fx * fy,
+    ];
+    let mut rgba = [0u32; 4];
+    let mut j = 0;
+    while j < 4 {
+        let id = ids[j];
+        let a = tex.pixels[id + 3] as u32 * weight[j];
+        rgba[3] += a;
+        let mut k = 0;
+        while k < 3 {
+            rgba[k] += tex.pixels[id + k] as u32 * a;
+            k += 1;
+        }
+        j += 1;
+    }
+    let a = rgba[3];
+    if a == 0 {
+        return;
+    }
+    let mut p = [0u8; 4];
+    let mut k = 0;
+    while k < 3 {
+        p[k] = ((rgba[k] + a / 2) / a) as u8;
+        k += 1;
+    }
+    p[3] = ((a + 32768) / 65536) as u8;
+    over(dst, i, &p, 0, opacity);
+}
+
+// Project a pixel onto two rotating faces. The camera is three screen
+// half-widths from the nearest face. The seam is shared at all angles.
+fn face(x: f64, y: f64, c: f64, s: f64, cube: bool) -> (f64, f64, f64, bool) {
+    if !cube {
+        let back = c < 0.0;
+        let cosine = if back { -c } else { c };
+        let den = 4.0 * cosine + x * s;
+        if den <= 0.000001 {
+            return (2.0, 2.0, 0.0, false);
+        }
+        let u = x * 4.0 / den;
+        return (u, y * (4.0 - u * s) * 0.25, 0.55 + 0.45 * cosine, back);
+    }
+    let seam = 3.0 * (c - s) / (4.0 - c - s);
+    if x <= seam {
+        let den = 3.0 * c + x * s;
+        if den <= 0.000001 {
+            return (2.0, 2.0, 0.0, false);
+        }
+        let u = (x * (4.0 - c) + 3.0 * s) / den;
+        (u, y * (4.0 - u * s - c) / 3.0, 0.65 + 0.35 * c, false)
+    } else {
+        let den = 3.0 * s - x * c;
+        if den <= 0.000001 {
+            return (2.0, 2.0, 0.0, true);
+        }
+        let u = (x * (4.0 - s) - 3.0 * c) / den;
+        (u, y * (4.0 - s + u * c) / 3.0, 0.65 + 0.35 * s, true)
+    }
+}
+
+fn transition_weight(
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    kind: u32,
+    dir: u32,
+    p: f64,
+    c: f64,
+    s: f64,
+) -> f64 {
+    if p <= 0.0 || p >= 1.0 || kind == 0 {
+        return p;
+    }
+    if kind == 7 {
+        return if p < 0.5 { 0.0 } else { 1.0 };
+    }
+    if kind == 4 {
+        let dx = x - w * 0.5;
+        let dy = y - h * 0.5;
+        return unit(0.5 + 0.5 * p * (w * w + h * h).sqrt() - (dx * dx + dy * dy).sqrt());
+    }
+    if kind == 3 {
+        let mut hits = 0;
+        let mut k = 0;
+        while k < 4 {
+            let dx = x - w * 0.5 + if k % 2 == 0 { -0.25 } else { 0.25 };
+            let dy = y - h * 0.5 + if k < 2 { -0.25 } else { 0.25 };
+            let crossed = s * dy + c * dx <= 0.0;
+            if (p <= 0.5 && dx >= 0.0 && crossed) || (p > 0.5 && (dx >= 0.0 || crossed)) {
+                hits += 1;
+            }
+            k += 1;
+        }
+        return hits as f64 * 0.25;
+    }
+    let xx = if dir == 1 || dir == 5 || dir == 7 {
+        w - x
+    } else {
+        x
+    };
+    let yy = if dir == 3 || dir == 6 || dir == 7 {
+        h - y
+    } else {
+        y
+    };
+    if dir < 2 {
+        unit(0.5 + p * w - xx)
+    } else if dir < 4 {
+        unit(0.5 + p * h - yy)
+    } else {
+        unit(0.5 + (p * (w + h) - xx - yy) * 0.70710678)
+    }
+}
+
+fn transition(out: &mut [u8], a: &[u8], b: &[u8], width: usize, height: usize) {
+    let kind = word();
+    let dir = word();
+    let q = word();
+    assert!(kind < 8 && dir < 8 && q <= 65536);
+    let p = q as f64 / 65536.0;
+    let c = word() as i32 as f64 / 65536.0;
+    let s = word() as i32 as f64 / 65536.0;
+    let w = width as f64;
+    let h = height as f64;
+    let vertical = dir == 2 || dir == 3;
+    let sign = if dir == 1 || dir == 3 { -1.0 } else { 1.0 };
+    let mut i = 0;
+    while i < out.len() {
+        let x = ((i / 4) % width) as f64 + 0.5;
+        let y = ((i / 4) / width) as f64 + 0.5;
+        let mut src = i;
+        let mut shade = 1.0;
+        let weight = if (kind == 5 || kind == 6) && q != 0 && q != 65536 {
+            let nx = 2.0 * x / w - 1.0;
+            let ny = 2.0 * y / h - 1.0;
+            let (u, v, k, back) = face(
+                if vertical { ny * sign } else { nx * sign },
+                if vertical { nx } else { ny },
+                c,
+                s,
+                kind == 6,
+            );
+            if u >= -1.0 && u < 1.0 && v >= -1.0 && v < 1.0 {
+                let tx = unit(0.5 + 0.5 * (if vertical { v } else { u * sign }));
+                let ty = unit(0.5 + 0.5 * (if vertical { u * sign } else { v }));
+                let sx = (tx * w) as usize;
+                let sy = (ty * h) as usize;
+                if sx < width && sy < height {
+                    src = 4 * (sy * width + sx);
+                    shade = k;
+                }
+                if back {
+                    1.0
+                } else {
+                    0.0
+                }
+            } else {
+                0.0
+            }
+        } else if kind == 1 && q != 0 && q != 65536 {
+            let size = if vertical { height } else { width };
+            let coord = if vertical {
+                (i / 4) / width
+            } else {
+                (i / 4) % width
+            };
+            let shift = (p * size as f64 + 0.5) as usize;
+            let pos = if sign < 0.0 { size - 1 - coord } else { coord };
+            let local = (pos + shift) % size;
+            let actual = if sign < 0.0 { size - 1 - local } else { local };
+            src = if vertical {
+                4 * (actual * width + (i / 4) % width)
+            } else {
+                4 * ((i / 4) / width * width + actual)
+            };
+            if pos + shift >= size {
+                1.0
+            } else {
+                0.0
+            }
+        } else {
+            transition_weight(x, y, w, h, kind, dir, p, c, s)
+        };
+        let mut channel = 0;
+        while channel < 4 {
+            let light = if channel == 3 { 1.0 } else { shade };
+            out[i + channel] = ((a[src + channel] as f64 * (1.0 - weight)
+                + b[src + channel] as f64 * weight)
+                * light
+                + 0.5) as u8;
+            channel += 1;
+        }
+        i += 4;
+    }
+}
+
+// Inverse affine map, signed 16.16 pixels. Increment once per sample.
+// The common text/video transform maps pixel centers to texel centers.
+// For an unscaled, integral translation, bilinear interpolation has exactly
+// one non-zero tap. Keep coverage at round corners and original blend rounding.
+fn blit_row(dst: &mut [u8], src: &[u8], opacity: u32) {
+    assert!(dst.len() == src.len() && src.len() % 4 == 0);
+    let mut i = 0;
+    while i < src.len() {
+        let a = src[i + 3];
+        if a == 0 {
+            i += 4;
+        } else if a == 255 && opacity == 255 {
+            let start = i;
+            i += 4;
+            while i < src.len() && src[i + 3] == 255 {
+                i += 4;
+            }
+            dst[start..i].copy_from_slice(&src[start..i]);
+        } else {
+            over(dst, i, src, i, opacity);
+            i += 4;
+        }
+    }
+}
+
+fn aligned_layer(frame: &mut [u8], width: usize, tex: &Texture, cmd: &[i32; 16]) -> bool {
+    if cmd[12] != 65536 || cmd[15] != 65536 || cmd[13] != 0 || cmd[14] != 0
+        || cmd[10] < 0 || cmd[11] < 0 || cmd[10] % 65536 != 32768 || cmd[11] % 65536 != 32768
+        || cmd[4] as usize != tex.width * 65536 || cmd[5] as usize != tex.height * 65536 {
+        return false;
+    }
+    let sx = cmd[10] as usize / 65536;
+    let sy = cmd[11] as usize / 65536;
+    let x0 = cmd[0] as usize;
+    let y0 = cmd[1] as usize;
+    let cols = cmd[2] as usize - x0;
+    let rows = cmd[3] as usize - y0;
+    if sx + cols > tex.width || sy + rows > tex.height {
+        return false;
+    }
+    let r = cmd[6] as usize;
+    let opacity = cmd[7] as u32;
+    let mut row = 0;
+    while row < rows {
+        let dst = 4 * ((y0 + row) * width + x0);
+        let src = 4 * ((sy + row) * tex.width + sx);
+        let v = (sy + row) * 65536 + 32768;
+        if r == 0 || (v >= r && v + r <= cmd[5] as usize) {
+            blit_row(&mut frame[dst..dst + 4 * cols], &tex.pixels[src..src + 4 * cols], opacity);
+        } else {
+            let mut col = 0;
+            while col < cols {
+                let u = (sx + col) * 65536 + 32768;
+                if u >= r && u + r <= cmd[4] as usize {
+                    let start = 4 * col;
+                    col += 1;
+                    while col < cols && (sx + col) * 65536 + 32768 + r <= cmd[4] as usize {
+                        col += 1;
+                    }
+                    blit_row(&mut frame[dst + start..dst + 4 * col], &tex.pixels[src + start..src + 4 * col], opacity);
+                } else {
+                    let cov = coverage(u as f64, v as f64, cmd[4] as f64, cmd[5] as f64, r as f64, 65536.0, 65536.0);
+                    over(frame, dst + 4 * col, &tex.pixels, src + 4 * col, (opacity as f64 * cov + 0.5) as u32);
+                    col += 1;
+                }
+            }
+        }
+        row += 1;
+    }
+    true
+}
+
+fn layer(frame: &mut [u8], width: usize, height: usize, textures: &[Texture], aa: bool) {
+    let mut cmd = [0i32; 16];
+    let mut bytes = [0u8; 64];
+    receive(&mut bytes);
+    let mut k = 0;
+    while k < 16 {
+        let i = 4 * k;
+        cmd[k] = i32::from_le_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]]);
+        k += 1;
+    }
+    let x0 = cmd[0] as usize;
+    let y0 = cmd[1] as usize;
+    let x1 = cmd[2] as usize;
+    let y1 = cmd[3] as usize;
+    assert!(x0 <= x1 && x1 <= width && y0 <= y1 && y1 <= height);
+    let w = cmd[4] as i64;
+    let h = cmd[5] as i64;
+    let r = cmd[6] as i64;
+    let opacity = cmd[7] as u32;
+    let rgba = cmd[8].to_le_bytes();
+    let id = cmd[9] as usize;
+    assert!(id <= textures.len() && opacity <= 255 && w > 0 && h > 0);
+    assert!(r >= 0 && 2 * r <= w && 2 * r <= h);
+    if opacity == 0 || (aa && id != 0 && aligned_layer(frame, width, &textures[id - 1], &cmd)) {
+        return;
+    }
+    let px = ((cmd[12] as f64) * (cmd[12] as f64) + (cmd[14] as f64) * (cmd[14] as f64)).sqrt();
+    let py = ((cmd[13] as f64) * (cmd[13] as f64) + (cmd[15] as f64) * (cmd[15] as f64)).sqrt();
+    if px < 1.0 || py < 1.0 {
+        return;
+    }
+    let mut y = y0;
+    while y < y1 {
+        let mut u = cmd[10] as i64 + (y - y0) as i64 * cmd[14] as i64;
+        let mut v = cmd[11] as i64 + (y - y0) as i64 * cmd[15] as i64;
+        let mut x = x0;
+        while x < x1 {
+            if aa {
+                let cov = coverage(u as f64, v as f64, w as f64, h as f64, r as f64, px, py);
+                let amount = (opacity as f64 * cov + 0.5) as u32;
+                if amount > 0 {
+                    let i = 4 * (y * width + x);
+                    if id == 0 {
+                        over(frame, i, &rgba, 0, amount);
+                    } else {
+                        sample(
+                            frame,
+                            i,
+                            &textures[id - 1],
+                            u as f64 / w as f64,
+                            v as f64 / h as f64,
+                            amount,
+                        );
+                    }
+                }
+            } else if u >= 0 && v >= 0 && u < w && v < h {
+                let dx = if u < r {
+                    r - u
+                } else if u > w - r {
+                    u - w + r
+                } else {
+                    0
+                };
+                let dy = if v < r {
+                    r - v
+                } else if v > h - r {
+                    v - h + r
+                } else {
+                    0
+                };
+                if dx * dx + dy * dy <= r * r {
+                    let i = 4 * (y * width + x);
+                    if id == 0 {
+                        over(frame, i, &rgba, 0, opacity);
+                    } else {
+                        let tex = &textures[id - 1];
+                        let tx = (u * tex.width as i64 / w) as usize;
+                        let ty = (v * tex.height as i64 / h) as usize;
+                        over(frame, i, &tex.pixels, 4 * (ty * tex.width + tx), opacity);
+                    }
+                }
+            }
+            x += 1;
+            u += cmd[12] as i64;
+            v += cmd[13] as i64;
+        }
+        y += 1;
+    }
+}
+
+// Blend in straight sRGB. Accumulate and store premultiplied colors.
+fn unit(x: f64) -> f64 {
+    if x < 0.0 {
+        0.0
+    } else if x > 1.0 {
+        1.0
+    } else {
+        x
+    }
+}
+fn byte(x: f64) -> u8 {
+    (unit(x) * 255.0 + 0.5) as u8
+}
+
+fn blend(b: f64, s: f64, mode: u32) -> f64 {
+    match mode {
+        1 => b * s,
+        2 => b + s - b * s,
+        3 => {
+            if b <= 0.5 {
+                2.0 * b * s
+            } else {
+                1.0 - 2.0 * (1.0 - b) * (1.0 - s)
+            }
+        }
+        4 => {
+            if b < s {
+                b
+            } else {
+                s
+            }
+        }
+        5 => {
+            if b > s {
+                b
+            } else {
+                s
+            }
+        }
+        6 => {
+            if b == 0.0 {
+                0.0
+            } else if s == 1.0 {
+                1.0
+            } else {
+                unit(b / (1.0 - s))
+            }
+        }
+        7 => {
+            if b == 1.0 {
+                1.0
+            } else if s == 0.0 {
+                0.0
+            } else {
+                1.0 - unit((1.0 - b) / s)
+            }
+        }
+        8 => {
+            if s <= 0.5 {
+                2.0 * b * s
+            } else {
+                1.0 - 2.0 * (1.0 - b) * (1.0 - s)
+            }
+        }
+        9 => {
+            let d = if b <= 0.25 {
+                ((16.0 * b - 12.0) * b + 4.0) * b
+            } else {
+                b.sqrt()
+            };
+            if s <= 0.5 {
+                b - (1.0 - 2.0 * s) * b * (1.0 - b)
+            } else {
+                b + (2.0 * s - 1.0) * (d - b)
+            }
+        }
+        10 => {
+            if b < s {
+                s - b
+            } else {
+                b - s
+            }
+        }
+        11 => b + s - 2.0 * b * s,
+        _ => s,
+    }
+}
+
+fn lum(c: &[f64; 3]) -> f64 {
+    c[0] * 0.30 + c[1] * 0.59 + c[2] * 0.11
+}
+fn bounds(c: &[f64; 3]) -> (f64, f64) {
+    let mut lo = c[0];
+    let mut hi = c[0];
+    let mut k = 1;
+    while k < 3 {
+        if c[k] < lo {
+            lo = c[k];
+        }
+        if c[k] > hi {
+            hi = c[k];
+        }
+        k += 1;
+    }
+    (lo, hi)
+}
+fn nonseparable(b: &[f64; 3], s: &[f64; 3], mode: u32) -> [f64; 3] {
+    let mut c = if mode == 12 || mode == 14 { *s } else { *b };
+    let l = if mode == 15 { lum(s) } else { lum(b) };
+    if mode == 12 || mode == 13 {
+        let (lo, hi) = bounds(&c);
+        let (a, z) = if mode == 12 { bounds(b) } else { bounds(s) };
+        let mut k = 0;
+        while k < 3 {
+            c[k] = if hi == lo {
+                0.0
+            } else {
+                (c[k] - lo) * (z - a) / (hi - lo)
+            };
+            k += 1;
+        }
+    }
+    let d = l - lum(&c);
+    let (lo, hi) = bounds(&c);
+    let scale = if lo + d < 0.0 {
+        l / (l - lo - d)
+    } else if hi + d > 1.0 {
+        (1.0 - l) / (hi + d - l)
+    } else {
+        1.0
+    };
+    let mut k = 0;
+    while k < 3 {
+        c[k] = l + (c[k] + d - l) * scale;
+        k += 1;
+    }
+    c
+}
+
+fn composite(dst: &mut [u8], src: &[u8], mode: u32, opacity: u32) {
+    assert!(mode <= 18 && opacity <= 255 && dst.len() == src.len());
+    let mut i = 0;
+    while i < dst.len() {
+        let sa = src[i + 3] as u32;
+        let da = dst[i + 3] as u32;
+        let a = (sa * opacity + 127) / 255;
+        if mode == 18 || mode == 17 {
+            let f = if mode == 18 { a } else { 255 - a };
+            let mut j = i;
+            while j < i + 4 {
+                dst[j] = ((dst[j] as u32 * f + 127) / 255) as u8;
+                j += 1;
+            }
+        } else if a > 0 {
+            if mode == 0 || mode == 16 || da == 0 {
+                let f = if mode == 16 { 255 } else { 255 - a };
+                let mut j = i;
+                while j < i + 4 {
+                    let v = (src[j] as u32 * opacity + dst[j] as u32 * f + 127) / 255;
+                    dst[j] = if v > 255 { 255 } else { v as u8 };
+                    j += 1;
+                }
+            } else {
+                let mut b = [0.0; 3];
+                let mut s = [0.0; 3];
+                let mut k = 0;
+                while k < 3 {
+                    b[k] = dst[i + k] as f64 / da as f64;
+                    s[k] = src[i + k] as f64 / sa as f64;
+                    k += 1;
+                }
+                let mix = if mode >= 12 {
+                    nonseparable(&b, &s, mode)
+                } else {
+                    [0.0; 3]
+                };
+                let x = a as f64 / 255.0;
+                let y = da as f64 / 255.0;
+                k = 0;
+                while k < 3 {
+                    let v = if mode >= 12 {
+                        mix[k]
+                    } else {
+                        blend(b[k], s[k], mode)
+                    };
+                    dst[i + k] = byte(x * (1.0 - y) * s[k] + x * y * v + y * (1.0 - x) * b[k]);
+                    k += 1;
+                }
+                dst[i + 3] = byte(x + y - x * y);
+            }
+        }
+        i += 4;
+    }
+}
+
+fn convolution(dst: &mut [u8], src: &[u8], kernel: &[u32], stride: usize, n: usize) {
+    let r = kernel.len() / 2;
+    let mut i = 0;
+    while i < src.len() {
+        let x = (i / stride) % n;
+        let mut sum = 0u64;
+        let mut k = 0;
+        while k < kernel.len() {
+            if x + k >= r && x + k < r + n {
+                sum += src[i + k * stride - r * stride] as u64 * kernel[k] as u64;
+            }
+            k += 1;
+        }
+        dst[i] = ((sum + 32768) / 65536) as u8;
+        i += 1;
+    }
+}
+
+fn color_matrix(frame: &mut [u8]) {
+    let mut m = [0.0; 20];
+    let mut p = 0;
+    while p < 20 {
+        m[p] = word() as i32 as f64 / 65536.0;
+        p += 1;
+    }
+    let mut i = 0;
+    while i < frame.len() {
+        let a = frame[i + 3] as f64;
+        if a > 0.0 {
+            let mut v = [0.0; 4];
+            let mut k = 0;
+            while k < 4 {
+                let j = 5 * k;
+                v[k] = unit(
+                    (m[j] * frame[i] as f64
+                        + m[j + 1] * frame[i + 1] as f64
+                        + m[j + 2] * frame[i + 2] as f64)
+                        / a
+                        + m[j + 3] * a / 255.0
+                        + m[j + 4],
+                );
+                k += 1;
+            }
+            frame[i] = byte(v[0] * v[3]);
+            frame[i + 1] = byte(v[1] * v[3]);
+            frame[i + 2] = byte(v[2] * v[3]);
+            frame[i + 3] = byte(v[3]);
+        }
+        i += 4;
+    }
+}
+
+pub fn render() {
+    let magic = word();
+    if magic == 0x31414648 { crate::audio::stretch(); return; }
+    if magic == 0x314d4648 { crate::audio::mix(); return; }
+    assert!(magic == 0x315a4648);
+    let width = dimension();
+    let height = dimension();
+    let count = word();
+    assert!(count > 0);
+    let mut textures = Vec::new();
+    let mut used = 0usize;
+    let mut pool = Surfaces::new(4 * width * height);
+    let mut frame = pool.take(true);
+    let mut groups: Vec<Vec<u8>> = Vec::new();
+    let mut accum: Vec<u32> = Vec::new();
+    let mut total = 0u32;
+    let mut index = 0;
+    let mut clear = false;
+    while index < count {
+        let op = word();
+        // An opaque full-frame fill supersedes the clear. Texture uploads do
+        // not access the current destination and may precede the first draw.
+        if clear && op != 1 && op != 6 {
+            if op != 4 {
+                frame.fill(0);
+            }
+            clear = false;
+        }
+        if op == 1 {
+            let w = dimension();
+            let h = dimension();
+            let size = 4 * w * h;
+            used += size;
+            assert!(used <= 268435456 && textures.len() < 65536);
+            let mut data = vec![0u8; size];
+            receive(&mut data);
+            textures.push(Texture {
+                width: w,
+                height: h,
+                pixels: data,
+            });
+        } else if op == 6 {
+            // Video updates reuse the texture's original allocation.
+            let id = word() as usize;
+            assert!(id > 0 && id <= textures.len());
+            let tex: &mut Texture = &mut textures[id - 1];
+            receive(&mut tex.pixels);
+        } else if op == 2 || op == 13 {
+            layer(&mut frame, width, height, &textures, op == 13);
+        } else if op == 14 {
+            let base: Vec<u8> = groups.pop().unwrap();
+            let mut result = pool.take(false);
+            transition(&mut result, &base, &frame, width, height);
+            pool.release(base);
+            pool.release(frame);
+            frame = result;
+        } else if op == 12 {
+            assert!(groups.len() < 32 && (groups.len() + 1) * frame.len() <= 536870912);
+            let mut copy = pool.take(false);
+            copy.copy_from_slice(&frame);
+            groups.push(copy);
+        } else if op == 7 {
+            assert!(groups.len() < 32 && (groups.len() + 1) * frame.len() <= 536870912);
+            groups.push(frame);
+            frame = pool.take(true);
+        } else if op == 8 {
+            let mode = word();
+            let opacity = word();
+            let mut base: Vec<u8> = groups.pop().unwrap();
+            composite(&mut base, &frame, mode, opacity);
+            pool.release(frame);
+            frame = base;
+        } else if op == 9 {
+            let radius = word() as usize;
+            assert!(radius <= 128);
+            let mut kernel = Vec::new();
+            let mut sum = 0u64;
+            while kernel.len() < 2 * radius + 1 {
+                let v = word();
+                kernel.push(v);
+                sum += v as u64;
+            }
+            assert!(sum == 65536);
+            let mut tmp = pool.take(false);
+            convolution(&mut tmp, &frame, &kernel, 4, width);
+            convolution(&mut frame, &tmp, &kernel, 4 * width, height);
+            pool.release(tmp);
+        } else if op == 10 {
+            color_matrix(&mut frame);
+        } else if op == 11 {
+            let weight = word();
+            let last = word();
+            assert!(groups.is_empty() && weight > 0 && weight <= 65536 && total + weight <= 65536);
+            total += weight;
+            if accum.is_empty() {
+                accum = vec![0u32; frame.len()];
+            }
+            let mut i = 0;
+            while i < frame.len() {
+                accum[i] += frame[i] as u32 * weight;
+                if last != 0 {
+                    frame[i] = ((accum[i] + total / 2) / total) as u8;
+                    accum[i] = 0;
+                } else {
+                    frame[i] = 0;
+                }
+                i += 1;
+            }
+            if last != 0 {
+                total = 0;
+            }
+        } else if op == 3 || op == 5 {
+            assert!(groups.is_empty() && total == 0);
+            // PNG uses straight alpha, while video is composited on black.
+            if op == 5 {
+                let mut i = 0;
+                while i < frame.len() {
+                    let a = frame[i + 3] as u32;
+                    if a > 0 && a < 255 {
+                        let mut k = 0;
+                        while k < 3 {
+                            frame[i + k] = ((frame[i + k] as u32 * 255 + a / 2) / a) as u8;
+                            k += 1;
+                        }
+                    }
+                    i += 4;
+                }
+            }
+            send(&frame);
+            clear = true;
+            index += 1;
+        } else if op == 4 {
+            let pixel = word().to_le_bytes();
+            let mut i = 0;
+            while i < frame.len() {
+                frame[i..i + 4].copy_from_slice(&pixel);
+                i += 4;
+            }
+        } else {
+            panic!("invalid command");
+        }
+    }
+}

@@ -1,0 +1,32 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.13.0/dist/gsap.min.js"></script>
+<style>
+* {margin:0;padding:0;box-sizing:border-box}
+#stage {position:relative;width:1280px;height:720px;overflow:hidden;background:#101413;color:#f4f3e9;font-family:Helvetica}
+div {position:absolute}
+.label {font-size:20px;letter-spacing:3px;font-weight:700}
+#title {top:225px;left:72px;font-size:144px;font-weight:700;letter-spacing:-7px}
+.ring {border-radius:50%;width:374px;height:374px;top:167px;background:#c4ff52}
+#inner {width:250px;height:250px;left:62px;top:62px;border-radius:50%;background:#101413}
+</style></head><body>
+<main id="stage" data-composition-id="demo" data-width="1280" data-height="720" data-duration="4">
+<div class="label" style="top:64px;left:80px">HF  /  01</div>
+<div id="title">Zero.</div>
+<div id="dial" class="ring" style="left:822px"><div id="inner"></div>
+<div style="left:180px;top:0;width:14px;height:75px;background:#101413"></div></div>
+<div id="track" style="left:80px;top:584px;width:1120px;height:3px;background:#404940">
+<div id="bar" style="width:0;height:3px;background:#c4ff52"></div></div>
+<div id="note" class="clip" data-start="1" data-duration="3" data-track-index="1" style="left:80px;top:612px">
+<span class="label">HYPERFRAMES  /  NATIVE</span></div>
+</main>
+<script>
+window.__timelines = window.__timelines || {};
+const tl=gsap.timeline({paused:true});
+tl.from("#title",{y:80,opacity:0,duration:0.75,ease:"power3.out"},0)
+  .from("#dial",{scale:0.1,duration:1,ease:"back.out(1.5)"},0)
+  .to("#dial",{rotation:360,duration:4,ease:"none"},0)
+  .to("#bar",{width:1120,duration:4,ease:"none"},0)
+  .from(".label",{opacity:0,duration:0.4,stagger:1},0);
+window.__timelines.demo=tl;
+</script></body></html>

@@ -1,0 +1,272 @@
+#![dialect(Rust)]
+// Stream interleaved stereo at 48 kHz in blocks of 384 samples (8 ms).
+// Emit eight float32s per block followed by 129 autocorrelation scores.
+use crate::{receive, send, Lanes, Levels};
+
+fn word(bytes: &[u8], i: usize) -> u32 {
+    u32::from_le_bytes([bytes[i], bytes[i + 1], bytes[i + 2], bytes[i + 3]])
+}
+fn scalar(bytes: &[u8], i: usize) -> f32 {
+    let x = f32::from_bits(word(bytes, i));
+    if x >= -16.0 && x <= 16.0 {
+        x
+    } else {
+        0.0
+    }
+}
+struct Weighting {
+    a: f64,
+    b: f64,
+    c: f64,
+    d: f64,
+}
+impl Weighting {
+    fn step(&mut self, sample: f64) -> f64 {
+        // BS.1770 48 kHz high shelf followed by the RLB high pass.
+        let v = 1.53512485958697 * sample + self.a;
+        self.a = -2.69169618940638 * sample + 1.69065929318241 * v + self.b;
+        self.b = 1.19839281085285 * sample - 0.73248077421585 * v;
+        let y = v + self.c;
+        self.c = -2.0 * v + 1.99004745483398 * y + self.d;
+        self.d = v - 0.99007225036621 * y;
+        y
+    }
+}
+
+struct Spectra {
+    window: Vec<f32>,
+    cos: Vec<f32>,
+    sin: Vec<f32>,
+    order: Vec<usize>,
+    waveform: Vec<f32>,
+    real: Vec<f32>,
+    imag: Vec<f32>,
+    prev: Vec<f32>,
+}
+impl Spectra {
+    fn new(data: &[u8]) -> Self {
+        let mut table = Self {
+            window: vec![0.0; 1024],
+            cos: vec![0.0; 1024],
+            sin: vec![0.0; 1024],
+            order: vec![0; 1024],
+            waveform: vec![0.0; 1024],
+            real: vec![0.0; 1024],
+            imag: vec![0.0; 1024],
+            prev: vec![0.0; 512],
+        };
+        let mut i = 0;
+        while i < 1024 {
+            table.window[i] = scalar(data, 4 * i);
+            let mut j = 0;
+            let mut index = 0;
+            while j < 10 {
+                index = 2 * index + ((i >> j) & 1);
+                j += 1;
+            }
+            table.order[i] = index;
+            i += 1;
+        }
+        let mut n = 1;
+        while n <= 512 {
+            i = 0;
+            while i < n {
+                let pos = 4096 + 8 * (i * 512 / n);
+                table.cos[n + i] = scalar(data, pos);
+                table.sin[n + i] = scalar(data, pos + 4);
+                i += 1;
+            }
+            n *= 2;
+        }
+        table
+    }
+    fn transform(&mut self) {
+        let mut i = 0;
+        while i < 1024 {
+            let values =
+                Lanes::from_slice(&self.waveform[i..]) * Lanes::from_slice(&self.window[i..]);
+            let samples = values.to_array();
+            let mut j = 0;
+            while j < 8 {
+                self.real[self.order[i + j]] = samples[j];
+                j += 1;
+            }
+            i += 8;
+        }
+        self.imag.fill(0.0);
+        let mut n = 1;
+        while n <= 512 {
+            let mut group = 0;
+            while group < 1024 {
+                i = 0;
+                if n >= 8 {
+                    while i < n {
+                        let left = group + i;
+                        let right = left + n;
+                        let a = Lanes::from_slice(&self.real[left..]);
+                        let b = Lanes::from_slice(&self.imag[left..]);
+                        let c = Lanes::from_slice(&self.real[right..]);
+                        let d = Lanes::from_slice(&self.imag[right..]);
+                        let u = Lanes::from_slice(&self.cos[n + i..]);
+                        let v = Lanes::from_slice(&self.sin[n + i..]);
+                        let re = c * u - d * v;
+                        let im = c * v + d * u;
+                        (a + re).copy_to_slice(&mut self.real[left..]);
+                        (a - re).copy_to_slice(&mut self.real[right..]);
+                        (b + im).copy_to_slice(&mut self.imag[left..]);
+                        (b - im).copy_to_slice(&mut self.imag[right..]);
+                        i += 8;
+                    }
+                } else {
+                    while i < n {
+                        let left = group + i;
+                        let right = left + n;
+                        let a = self.real[left];
+                        let b = self.imag[left];
+                        let c = self.real[right];
+                        let d = self.imag[right];
+                        let re = c * self.cos[n + i] - d * self.sin[n + i];
+                        let im = c * self.sin[n + i] + d * self.cos[n + i];
+                        self.real[left] = a + re;
+                        self.real[right] = a - re;
+                        self.imag[left] = b + im;
+                        self.imag[right] = b - im;
+                        i += 1;
+                    }
+                }
+                group += n * 2;
+            }
+            n *= 2;
+        }
+    }
+    fn bands(&mut self, metrics: &mut [f32]) -> i32 {
+        self.transform();
+        let mut k = 1;
+        while k < 342 {
+            let re = self.real[k];
+            let im = self.imag[k];
+            let power = (re * re + im * im) / 65536.0;
+            let magnitude = power.sqrt();
+            let bin = if k < 3 {
+                2
+            } else if k < 9 {
+                3
+            } else if k < 73 {
+                4
+            } else {
+                5
+            };
+            metrics[bin] += power;
+            if magnitude > self.prev[k] {
+                metrics[6] += magnitude - self.prev[k];
+            }
+            self.prev[k] = magnitude;
+            k += 1;
+        }
+        k = 2;
+        while k < 6 {
+            metrics[k] = metrics[k].sqrt();
+            k += 1;
+        }
+        if metrics[6] >= 8.0 {
+            32767
+        } else {
+            (metrics[6] * 4095.0) as i32
+        }
+    }
+}
+
+fn tempo(onsets: &[i32]) {
+    let mut values = [0u8; 516];
+    let mut lag = 0;
+    while lag <= 128 {
+        let mut total = 0i64;
+        let mut i = lag;
+        while i + 8 <= onsets.len() {
+            let a = Levels::from_slice(&onsets[i..]);
+            let b = Levels::from_slice(&onsets[i - lag..]);
+            let terms = (a * b).to_array();
+            let mut j = 0;
+            while j < 8 {
+                total += terms[j] as i64;
+                j += 1;
+            }
+            i += 8;
+        }
+        while i < onsets.len() {
+            total += (onsets[i] * onsets[i - lag]) as i64;
+            i += 1;
+        }
+        values[4 * lag..4 * lag + 4].copy_from_slice(&(total as f32).to_bits().to_le_bytes());
+        lag += 1;
+    }
+    send(&values);
+}
+
+pub fn render() {
+    let mut setup = vec![0u8; 8192];
+    receive(&mut setup);
+    let mut fft = Spectra::new(&setup);
+    let mut left = Weighting {
+        a: 0.0,
+        b: 0.0,
+        c: 0.0,
+        d: 0.0,
+    };
+    let mut right = Weighting {
+        a: 0.0,
+        b: 0.0,
+        c: 0.0,
+        d: 0.0,
+    };
+    let mut data = vec![0u8; 3072];
+    let mut onsets = Vec::new();
+    let mut bytes = [0u8; 32];
+    loop {
+        receive(&mut bytes[..4]);
+        let n = word(&bytes, 0) as usize;
+        if n == 0 {
+            break;
+        }
+        assert!(n <= 384 && onsets.len() < 4000000);
+        receive(&mut data[..n * 8]);
+        let mut i = 0;
+        while i < 640 {
+            fft.waveform[i] = fft.waveform[i + 384];
+            i += 1;
+        }
+        fft.waveform[640..].fill(0.0);
+        let mut power = 0.0f64;
+        let mut level = 0.0f64;
+        let mut peak = 0.0f32;
+        i = 0;
+        while i < n {
+            let l = scalar(&data, 8 * i);
+            let r = scalar(&data, 8 * i + 4);
+            if l.abs() > peak {
+                peak = l.abs();
+            }
+            if r.abs() > peak {
+                peak = r.abs();
+            }
+            fft.waveform[640 + i] = 0.5 * (l + r);
+            power += (l * l + r * r) as f64;
+            let a = left.step(l as f64);
+            let b = right.step(r as f64);
+            level += a * a + b * b;
+            i += 1;
+        }
+        let mut metrics = [0.0f32; 8];
+        metrics[0] = peak;
+        metrics[1] = (power / (2 * n) as f64).sqrt() as f32;
+        metrics[7] = (level / 384.0) as f32;
+        onsets.push(fft.bands(&mut metrics));
+        i = 0;
+        while i < 8 {
+            bytes[4 * i..4 * i + 4].copy_from_slice(&metrics[i].to_bits().to_le_bytes());
+            i += 1;
+        }
+        send(&bytes);
+    }
+    tempo(&onsets);
+}

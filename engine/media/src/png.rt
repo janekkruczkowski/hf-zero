@@ -1,0 +1,520 @@
+#![dialect(Rust)]
+// PNG and zlib. Every scanline pass and back-reference has a fixed upper
+// bound derived from IHDR. No output is sent until all checks succeed.
+use crate::send;
+
+struct Bits {
+    pos: usize,
+    acc: u32,
+    available: u32,
+    bad: bool,
+}
+impl Bits {
+    fn take(&mut self, bytes: &[u8], bits: u32) -> usize {
+        while self.available < bits {
+            if self.pos >= bytes.len() {
+                self.bad = true;
+                return 0;
+            }
+            self.acc |= (bytes[self.pos] as u32) << self.available;
+            self.pos += 1;
+            self.available += 8;
+        }
+        let v = self.acc & ((1u32 << bits) - 1);
+        self.acc >>= bits;
+        self.available -= bits;
+        v as usize
+    }
+}
+
+struct Tree {
+    count: [usize; 16],
+    values: [usize; 288],
+    limit: usize,
+}
+impl Tree {
+    fn new(lens: &[u8]) -> Self {
+        let mut count = [0usize; 16];
+        let mut limit = 0;
+        let mut i = 0;
+        while i < lens.len() {
+            let n = lens[i] as usize;
+            if n > 0 {
+                count[n] += 1;
+                if n > limit {
+                    limit = n;
+                }
+            }
+            i += 1;
+        }
+        let mut index = [0usize; 16];
+        let mut space = 1;
+        i = 1;
+        while i <= limit {
+            index[i] = index[i - 1] + count[i - 1];
+            space *= 2;
+            if count[i] > space {
+                limit = 0;
+                break;
+            }
+            space -= count[i];
+            i += 1;
+        }
+        let mut values = [0usize; 288];
+        if limit > 0 {
+            i = 0;
+            while i < lens.len() {
+                let n = lens[i] as usize;
+                if n > 0 {
+                    values[index[n]] = i;
+                    index[n] += 1;
+                }
+                i += 1;
+            }
+        }
+        Self {
+            count,
+            values,
+            limit,
+        }
+    }
+    fn next(&self, b: &mut Bits, d: &[u8]) -> usize {
+        let mut prefix = 0;
+        let mut index = 0;
+        let mut len = 1;
+        while len <= self.limit {
+            prefix = prefix * 2 + b.take(d, 1);
+            if prefix < self.count[len] {
+                return self.values[index + prefix];
+            }
+            prefix -= self.count[len];
+            index += self.count[len];
+            len += 1;
+        }
+        b.bad = true;
+        0
+    }
+}
+
+fn lengths(bits: &mut Bits, d: &[u8], out: &mut [u8]) -> usize {
+    let lit = 257 + bits.take(d, 5);
+    let dist = 1 + bits.take(d, 5);
+    let n = 4 + bits.take(d, 4);
+    if lit > 286 || dist > 32 {
+        return 0;
+    }
+    let order = [
+        16usize, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15,
+    ];
+    let mut sizes = [0u8; 19];
+    let mut i = 0;
+    while i < n {
+        sizes[order[i]] = bits.take(d, 3) as u8;
+        i += 1;
+    }
+    let tree = Tree::new(&sizes);
+    i = 0;
+    while i < lit + dist {
+        let code = tree.next(bits, d);
+        if bits.bad {
+            return 0;
+        }
+        let mut value = 0;
+        let mut times = 1;
+        if code == 16 {
+            if i == 0 {
+                return 0;
+            }
+            value = out[i - 1];
+            times = 3 + bits.take(d, 2);
+        } else if code == 17 {
+            times = 3 + bits.take(d, 3);
+        } else if code == 18 {
+            times = 11 + bits.take(d, 7);
+        } else {
+            value = code as u8;
+        }
+        if i + times > lit + dist {
+            return 0;
+        }
+        out[i..i + times].fill(value);
+        i += times;
+    }
+    if out[256] == 0 {
+        return 0;
+    }
+    lit
+}
+
+fn be(d: &[u8], i: usize) -> usize {
+    u32::from_be_bytes([d[i], d[i + 1], d[i + 2], d[i + 3]]) as usize
+}
+
+fn inflate(z: &[u8], raw: &mut [u8]) -> bool {
+    if z.len() < 6
+        || z[0] & 15 != 8
+        || z[0] >> 4 > 7
+        || z[1] & 32 != 0
+        || (256 * z[0] as usize + z[1] as usize) % 31 != 0
+    {
+        return false;
+    }
+    let data = &z[2..z.len() - 4];
+    let mut b = Bits {
+        pos: 0,
+        acc: 0,
+        available: 0,
+        bad: false,
+    };
+    let mut p = 0;
+    let mut last = 0;
+    while last == 0 {
+        last = b.take(data, 1);
+        let kind = b.take(data, 2);
+        if b.bad || kind == 3 {
+            return false;
+        }
+        if kind == 0 {
+            b.available = 0;
+            b.acc = 0;
+            let n = b.take(data, 16);
+            if n + b.take(data, 16) != 65535 || b.bad || n + b.pos > data.len() || n + p > raw.len()
+            {
+                return false;
+            }
+            raw[p..p + n].copy_from_slice(&data[b.pos..b.pos + n]);
+            b.pos += n;
+            p += n;
+        } else {
+            let mut sizes = [0u8; 320];
+            let cut;
+            if kind == 1 {
+                sizes[..144].fill(8);
+                sizes[144..256].fill(9);
+                sizes[256..280].fill(7);
+                sizes[280..288].fill(8);
+                sizes[288..].fill(5);
+                cut = 288;
+            } else {
+                cut = lengths(&mut b, data, &mut sizes);
+                if cut == 0 {
+                    return false;
+                }
+            }
+            let literals = Tree::new(&sizes[..cut]);
+            let distances = Tree::new(&sizes[cut..]);
+            loop {
+                let symbol = literals.next(&mut b, data);
+                if b.bad {
+                    return false;
+                }
+                if symbol == 256 {
+                    break;
+                }
+                if symbol < 256 {
+                    if p >= raw.len() {
+                        return false;
+                    }
+                    raw[p] = symbol as u8;
+                    p += 1;
+                } else {
+                    if symbol > 285 {
+                        return false;
+                    }
+                    let k = symbol - 257;
+                    let length = if k == 28 {
+                        258
+                    } else if k < 8 {
+                        3 + k
+                    } else {
+                        let n = k / 4 - 1;
+                        3 + ((4 + (k % 4)) << n) + b.take(data, n as u32)
+                    };
+                    let s = distances.next(&mut b, data);
+                    if s >= 30 {
+                        return false;
+                    }
+                    let distance = if s < 4 {
+                        s + 1
+                    } else {
+                        let n = s / 2 - 1;
+                        1 + ((2 + s % 2) << n) + b.take(data, n as u32)
+                    };
+                    if b.bad || p < distance || p + length > raw.len() {
+                        return false;
+                    }
+                    let mut n = 0;
+                    while n < length {
+                        raw[p] = raw[p - distance];
+                        p += 1;
+                        n += 1;
+                    }
+                }
+            }
+        }
+    }
+    if p != raw.len() || b.pos != data.len() {
+        return false;
+    }
+    let mut a = 1usize;
+    let mut sum = 0usize;
+    let mut i = 0;
+    while i < p {
+        a = (a + raw[i] as usize) % 65521;
+        sum = (sum + a) % 65521;
+        i += 1;
+    }
+    sum * 65536 + a == be(z, z.len() - 4)
+}
+
+fn unfilter(row: &mut [u8], above: &[u8], kind: u8, step: usize) -> bool {
+    if kind == 0 {
+        return true;
+    }
+    if kind > 4 {
+        return false;
+    }
+    let mut i = 0;
+    while i < row.len() {
+        let a = if i >= step { row[i - step] as i32 } else { 0 };
+        let b = above[i] as i32;
+        let c = if i >= step { above[i - step] as i32 } else { 0 };
+        let delta = if kind == 1 {
+            a
+        } else if kind == 2 {
+            b
+        } else if kind == 3 {
+            (a + b) / 2
+        } else {
+            let da = (b - c).abs();
+            let db = (a - c).abs();
+            let dc = (a + b - 2 * c).abs();
+            if da <= db && da <= dc {
+                a
+            } else if db <= dc {
+                b
+            } else {
+                c
+            }
+        };
+        row[i] = ((row[i] as i32 + delta) & 255) as u8;
+        i += 1;
+    }
+    true
+}
+fn span(n: usize, start: usize, step: usize) -> usize {
+    if n <= start {
+        0
+    } else {
+        1 + (n - start - 1) / step
+    }
+}
+fn sample(row: &[u8], depth: usize, x: usize) -> usize {
+    if depth == 16 {
+        row[x * 2] as usize * 256 + row[x * 2 + 1] as usize
+    } else if depth == 8 {
+        row[x] as usize
+    } else {
+        ((row[x * depth / 8] as usize) >> (8 - depth - x * depth % 8)) & ((1 << depth) - 1)
+    }
+}
+fn byte(v: usize, depth: usize) -> u8 {
+    if depth == 16 {
+        (v >> 8) as u8
+    } else {
+        (v * 255 / ((1 << depth) - 1)) as u8
+    }
+}
+
+pub fn decode(data: &[u8]) -> bool {
+    if data.len() < 45
+        || be(data, 0) != 0x89504e47
+        || be(data, 4) != 0x0d0a1a0a
+        || be(data, 8) != 13
+        || be(data, 12) != 0x49484452
+    {
+        return false;
+    }
+    let w = be(data, 16);
+    let h = be(data, 20);
+    let depth = data[24] as usize;
+    let kind = data[25];
+    let components = match kind {
+        0 => 1,
+        2 => 3,
+        3 => 1,
+        4 => 2,
+        6 => 4,
+        _ => return false,
+    };
+    if w == 0
+        || w > 8192
+        || h == 0
+        || h > 8192
+        || data[26] != 0
+        || data[27] != 0
+        || data[28] > 1
+        || !(depth == 1 || depth == 2 || depth == 4 || depth == 8 || depth == 16)
+        || (depth < 8 && kind != 0 && kind != 3)
+        || (depth > 8 && kind == 3)
+    {
+        return false;
+    }
+    let mut table = [0u32; 256];
+    let mut i = 0;
+    while i < 256 {
+        let mut v = i as u32;
+        let mut j = 0;
+        while j < 8 {
+            v = if v & 1 == 0 {
+                v >> 1
+            } else {
+                (v >> 1) ^ 0xedb88320
+            };
+            j += 1;
+        }
+        table[i] = v;
+        i += 1;
+    }
+    let mut z = Vec::new();
+    let mut pos = 8;
+    let mut palette = 0;
+    let mut colors = 0;
+    let mut alpha = 0;
+    let mut transparency = 0;
+    let mut end = false;
+    while pos + 12 <= data.len() {
+        let size = be(data, pos);
+        if size > data.len() - pos - 12 {
+            return false;
+        }
+        let tag = be(data, pos + 4);
+        let start = pos + 8;
+        let next = start + size;
+        let mut crc = 0xffffffffu32;
+        let mut j = pos + 4;
+        while j < next {
+            crc = table[((crc & 255) as u8 ^ data[j]) as usize] ^ (crc >> 8);
+            j += 1;
+        }
+        if (crc ^ 0xffffffff) as usize != be(data, next) {
+            return false;
+        }
+        if tag == 0x504c5445 {
+            if size == 0 || size > 768 || size % 3 != 0 {
+                return false;
+            }
+            palette = start;
+            colors = size / 3;
+        } else if tag == 0x74524e53 {
+            if (kind == 3 && size > colors)
+                || (kind == 0 && size != 2)
+                || (kind == 2 && size != 6)
+                || kind == 4
+                || kind == 6
+            {
+                return false;
+            }
+            alpha = start;
+            transparency = size;
+        } else if tag == 0x49444154 {
+            let old = z.len();
+            z.resize(old + size, 0u8);
+            z[old..].copy_from_slice(&data[start..next]);
+        } else if tag == 0x49454e44 {
+            end = size == 0;
+            break;
+        } else if pos != 8 && data[pos + 4] & 32 == 0 {
+            return false;
+        }
+        pos = next + 4;
+    }
+    if !end {
+        return false;
+    }
+    let first = if data[28] == 0 { 7 } else { 0 };
+    let startx = [0usize, 4, 0, 2, 0, 1, 0, 0];
+    let starty = [0usize, 0, 4, 0, 2, 0, 1, 0];
+    let dx = [8usize, 8, 4, 4, 2, 2, 1, 1];
+    let dy = [8usize, 8, 8, 4, 4, 2, 2, 1];
+    let last = if first == 7 { 8 } else { 7 };
+    let mut len = 0;
+    i = first;
+    while i < last {
+        let width = span(w, startx[i], dx[i]);
+        if width > 0 {
+            len += span(h, starty[i], dy[i]) * (1 + (width * depth * components + 7) / 8);
+        }
+        i += 1;
+    }
+    if len > 285212672 {
+        return false;
+    }
+    let mut raw = vec![0u8; len];
+    if !inflate(&z, &mut raw) {
+        return false;
+    }
+    let mut out = vec![0u8; w * h * 4];
+    i = first;
+    pos = 0;
+    while i < last {
+        let width = span(w, startx[i], dx[i]);
+        let rowlen = (width * depth * components + 7) / 8;
+        let mut above = vec![0u8; rowlen];
+        let mut y = starty[i];
+        while y < h && width > 0 {
+            let filter = raw[pos];
+            pos += 1;
+            let row = &mut raw[pos..pos + rowlen];
+            if !unfilter(row, &above, filter, (depth * components + 7) / 8) {
+                return false;
+            }
+            let mut x = 0;
+            while x < width {
+                let dest = 4 * (y * w + startx[i] + x * dx[i]);
+                let k = x * components;
+                let a = sample(row, depth, k);
+                let mut opacity = 255;
+                if kind == 3 {
+                    if a >= colors {
+                        return false;
+                    }
+                    let addr = palette + 3 * a;
+                    out[dest..dest + 3].copy_from_slice(&data[addr..addr + 3]);
+                    if a < transparency {
+                        opacity = data[alpha + a];
+                    }
+                } else {
+                    let mut transparent = transparency != 0;
+                    let mut c = 0;
+                    while c < 3 {
+                        let channel = if kind == 0 || kind == 4 { 0 } else { c };
+                        let v = sample(row, depth, k + channel);
+                        out[dest + c] = byte(v, depth);
+                        if transparent && v != sample(&data[alpha..], 16, channel) {
+                            transparent = false;
+                        }
+                        c += 1;
+                    }
+                    if kind == 4 || kind == 6 {
+                        opacity = byte(sample(row, depth, k + components - 1), depth);
+                    } else if transparent {
+                        opacity = 0;
+                    }
+                }
+                out[dest + 3] = opacity;
+                x += 1;
+            }
+            above.copy_from_slice(row);
+            pos += rowlen;
+            y += dy[i];
+        }
+        i += 1;
+    }
+    send(b"PNGO");
+    send(&(w as u32).to_le_bytes());
+    send(&(h as u32).to_le_bytes());
+    send(&1u32.to_le_bytes());
+    send(&out);
+    true
+}

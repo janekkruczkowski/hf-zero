@@ -1,0 +1,41 @@
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌/◌
+from native.Nat use mul-le-mul_right
+from std.Path use ◌≡◌
+
+abbrev pub alpha : ℕ → ℕ → ℕ
+alpha s o = (s * o + 127) / 255
+
+pub alpha_le : (s o : ℕ) → s ≤ 255 → alpha s o ≤ o
+alpha_le s o hs = omega (mul-le-mul_right o hs)
+pub alpha_identity : (s : ℕ) → alpha s 255 ≡ s
+alpha_identity s = omega
+pub alpha_clear : (s : ℕ) → alpha s 0 ≡ 0
+alpha_clear s = omega
+
+abbrev pub channel : ℕ → ℕ → ℕ → ℕ
+channel src dst a = (src * a + dst * (255 - a) + 127) / 255
+pub transparent : (s d : ℕ) → channel s d 0 ≡ d
+transparent s d = omega
+pub opaque : (s d : ℕ) → channel s d 255 ≡ s
+opaque s d = omega
+pub saturation : (s d a : ℕ) → s ≤ 255 → d ≤ 255 → a ≤ 255 → channel s d a ≤ 255
+saturation s d a hs hd ha = omega (mul-le-mul_right a hs, mul-le-mul_right (255 - a) hd)
+
+abbrev pub over_alpha : ℕ → ℕ → ℕ
+over_alpha a b = a + alpha b (255 - a)
+pub over_fits : (a b : ℕ) → a ≤ 255 → b ≤ 255 → over_alpha a b ≤ 255
+over_fits a b ha hb = omega (alpha_le b (255 - a) hb)
+pub over_coverage : (a b : ℕ) → a ≤ over_alpha a b
+over_coverage a b = omega
+pub mask_premultiplied : (c a m : ℕ) → c ≤ a → alpha c m ≤ alpha a m
+mask_premultiplied c a m h = omega (mul-le-mul_right m h)
+
+-- Shutter and linear convolution use the same Q16 normalized weights.
+pub weighted_step : (sum weights x w : ℕ) → sum ≤ weights * 255 → x ≤ 255 → sum + x * w ≤ (weights + w) * 255
+weighted_step sum weights x w h hx = omega (mul-le-mul_right w hx)
+pub accumulator_fits : (sum weights : ℕ) → sum ≤ weights * 255 → weights ≤ 65536 → sum + 32768 < 4294967296
+accumulator_fits sum weights h hw = omega
+pub quantized_channel : (v : ℕ) → v ≤ 65536 * 255 → (v + 32768) / 65536 ≤ 255
+quantized_channel v h = omega
+pub constant_signal : (v : ℕ) → (v * 65536 + 32768) / 65536 ≡ v
+constant_signal v = omega

@@ -1,0 +1,7 @@
+load("@rattle//bazel:rules.bzl", "rattle_binary")
+
+rattle_binary(
+    name = "hfz_dsp",
+    deps = ["@rattle//library/std"],
+    o3 = True,
+)

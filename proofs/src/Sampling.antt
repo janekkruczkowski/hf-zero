@@ -1,0 +1,65 @@
+-- Half-open bounds and normalized Q8/Q16 sampling weights.
+from Prim.Native.Nat use ℕ, ◌*◌, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌, ◌/◌
+from native.Nat use mul-le-mul_right, mul-le-mul_left, mul_comm, mul_assoc, add-mul
+from std.Path use ◌≡◌
+
+abbrev pub pixel_center : ℕ → ℕ
+pixel_center x = x * 65536 + 32768
+pub pixel_inverse : (x : ℕ) → pixel_center x / 65536 ≡ x
+pixel_inverse x = omega
+pub center_offset : (x : ℕ) → pixel_center x % 65536 ≡ 32768
+center_offset x = omega
+pub left_edge : (x : ℕ) → 65536 * x < pixel_center x
+left_edge x = omega
+pub right_edge : (x : ℕ) → pixel_center x < 65536 * (x + 1)
+right_edge x = omega
+pub q16_fits : (x : ℕ) → x < 8192 → pixel_center x < 2147483648
+q16_fits x h = omega
+pub crop_valid : (x i lo hi : ℕ) → x ≡ lo + i → i < hi - lo → (lo ≤ x) × (x < hi)
+crop_valid x i lo hi e h = (omega, omega)
+pub edge_clip : (x lo hi limit : ℕ) → lo ≤ x → x < hi → hi ≤ limit → x - lo < limit - lo
+edge_clip x lo hi limit a b c = omega
+pub texture_last : (i n : ℕ) → i + 1 ≡ n → 0 < n → n - 1 ≡ i
+texture_last i n e h = omega
+pub texture_step : (i n : ℕ) → i < n - 1 → i + 1 < n
+texture_step i n h = omega
+abbrev pub fraction : ℕ → ℕ
+fraction q = (q % 65536 + 128) / 256
+pub fraction_bound : (q : ℕ) → fraction q ≤ 256
+fraction_bound q = omega
+pub fraction_round : (q : ℕ) → (fraction q * 256 ≤ q % 65536 + 128) × (q % 65536 ≤ fraction q * 256 + 127)
+fraction_round q = (omega, omega)
+abbrev pub complement : ℕ → ℕ
+complement w = 256 - w
+pub partition : (w : ℕ) → w ≤ 256 → w + complement w ≡ 256
+partition w h = omega
+pub add_weights : (w k : ℕ) → w ≤ 256 → k * w + k * complement w ≡ k * 256
+add_weights w k h =
+  let e : w + complement w ≡ 256 = partition w h in
+  grind (add-mul w (complement w) k, mul_comm k w, mul_comm k (complement w), mul_comm k 256)
+pub bilinear_norm : (x y : ℕ) → x ≤ 256 → y ≤ 256 → y * x + y * complement x + (complement y * x + complement y * complement x) ≡ 65536
+bilinear_norm x y hx hy = omega (add_weights x y hx, add_weights x (complement y) hx)
+pub bilinear_weight_range : (x y : ℕ) → x ≤ 256 → y ≤ 256 → x * y ≤ 65536
+bilinear_weight_range x y hx hy = omega (mul-le-mul_right y hx)
+pub alpha_correlation : (c a w : ℕ) → c ≤ 255 → c * a * w ≤ 255 * (a * w)
+alpha_correlation c a w hc = omega (mul_assoc c a w, mul-le-mul_right (a * w) hc)
+pub weighted_color_fits : (sum weight : ℕ) → sum ≤ 65025 * weight → weight ≤ 65536 → sum + 32768 < 4294967296
+weighted_color_fits sum weight h e = omega
+pub premul_bounded : (c a : ℕ) → c ≤ 255 → a ≤ 255 → c * a ≤ 65025
+premul_bounded c a hc ha = omega (mul-le-mul_right a hc)
+pub normalized_bound : (c a : ℕ) → c ≤ a → c * 255 + a / 2 < (255 + 1) * a + 1
+normalized_bound c a h = omega
+pub workgroups_cover : (w : ℕ) → w ≤ (w + 7) / 8 * 8
+workgroups_cover w = omega
+pub workgroups_extra : (w : ℕ) → (w + 7) / 8 * 8 - w < 8
+workgroups_extra w = omega
+pub group_split : (lane : ℕ) → lane / 8 * 8 + lane % 8 ≡ lane
+group_split lane = omega
+pub dispatch_valid : (group lane n : ℕ) → lane < 8 → group < n / 8 → group * 8 + lane < n
+dispatch_valid group lane n hg hl = omega
+pub row_guard : (x y w h : ℕ) → x < w → y < h → x + w * y < w * h
+row_guard x y w h hx hy =
+  let step : y + 1 ≤ h = omega in
+  omega (mul-le-mul_left w step, mul_comm w (y + 1), add-mul y 1 w, mul_comm w y)
+pub coefficient_fits : (value : ℕ) → value ≤ 32767 → value * 65536 < 2147483648
+coefficient_fits value h = omega

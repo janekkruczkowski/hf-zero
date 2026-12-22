@@ -1,0 +1,43 @@
+name: Rattle verification
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: pnpm/action-setup@v4
+
+      - uses: bazel-contrib/setup-bazel@0.19.2
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-liberation time libavformat-dev libavcodec-dev libswscale-dev libswresample-dev pkg-config
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:portable
+      - run: pnpm build:codec
+      - run: JOBS=1 bash tools/prebuilt.sh
+      - run: bash tools/antt.sh
+      - run: python3 tools/notices.py --rattle-only
+      - run: bash tools/test-linux.sh
+      - run: HFZ_ENGINE="$PWD/bazel-bin/engine/hfz" node tests/features.mjs
+      - run: HFZ_ENGINE="$PWD/bazel-bin/engine/hfz" node tests/system.mjs
+      - run: HFZ_ENGINE="$PWD/build/hfz-linux-x86_64" python3 tools/suite.py --name linux-ci --codecs --stress
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hfz-linux-x86_64
+          path: |
+            build/hfz-linux-x86_64
+            build/hfz-mesh-linux-x86_64
+            build/hfz-image-linux-x86_64
+            build/hfz-dsp-linux-x86_64
+            build/rattle-notices.txt
+            build/proof-report.json
+            build/linux-ci/summary.json
+            build/linux-ci/stress.json
+            build/report.*/comparison.json
+            build/report.*/demo.mp4

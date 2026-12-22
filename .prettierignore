@@ -1,0 +1,11 @@
+src/profiles.mjs
+sdk/rust/target
+sdk/ffi/target
+**/node_modules/**
+build/**
+vendor/**
+**/*.egg-info/**
+sdk/python/build/**
+tools/benchmarks/portrait.html
+example/**
+tools/report-template.html

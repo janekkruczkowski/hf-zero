@@ -1,0 +1,194 @@
+#![dialect(Rust)]
+
+// HFA1/HFM1 operate on interleaved signed 16-bit stereo at 48 kHz.
+// Input counts are exact samples per channel, independent of video frame rate.
+use crate::{receive, send};
+
+fn word() -> u32 {
+    let mut bytes = [0u8; 4];
+    receive(&mut bytes);
+    u32::from_le_bytes(bytes)
+}
+fn pcm(bytes: &[u8], sample: usize) -> i64 {
+    let pos = sample * 2;
+    i16::from_le_bytes([bytes[pos], bytes[pos + 1]]) as i64
+}
+fn put(bytes: &mut [u8], sample: usize, value: i64) {
+    let v = if value > 32767 { 32767 } else if value < -32768 { -32768 } else { value };
+    let b = (v as i16).to_le_bytes();
+    bytes[2 * sample] = b[0];
+    bytes[2 * sample + 1] = b[1];
+}
+fn smaller(a: usize, b: usize) -> usize { if a < b { a } else { b } }
+fn skip(mut bytes: usize) {
+    let mut scratch = [0u8; 4096];
+    while bytes != 0 {
+        let n = smaller(bytes, 4096);
+        receive(&mut scratch[..n]);
+        bytes -= n;
+    }
+}
+
+// Score both channels together. One displacement keeps stereo phases locked.
+// The search is coarse at first, followed by full-sample refinement.
+fn score(previous: &[u8], data: &[u8], index: usize, hop: usize, step: usize) -> f64 {
+    let mut dot = 0i64;
+    let mut energy = 0i64;
+    let mut i = 0;
+    while i < hop {
+        let l = pcm(data, 2 * (index + i));
+        let r = pcm(data, 2 * (index + i) + 1);
+        dot += l * pcm(previous, 2 * i) + r * pcm(previous, 2 * i + 1);
+        energy += l * l + r * r;
+        i += step;
+    }
+    (dot as f64) / (1.0 + (energy as f64).sqrt())
+}
+fn align(previous: &[u8], data: &[u8], center: usize, limit: usize, hop: usize) -> usize {
+    let mut best = center;
+    let mut step = 4usize;
+    let mut low = 0usize;
+    let mut high = limit;
+    while step > 0 {
+        let mut value = score(previous, data, best, hop, step);
+        let mut j = low;
+        while j <= high {
+            let d = if j > center { j - center } else { center - j };
+            let current = score(previous, data, j, hop, step) * (1.0 - 0.00001 * d as f64);
+            if current > value {
+                best = j;
+                value = current;
+            }
+            j += step;
+        }
+        low = if best < 5 { 0 } else { best - 5 };
+        high = smaller(limit, best + 5);
+        step /= 4;
+    }
+    best
+}
+
+// Waveform Similarity Overlap Add. Retain at most one 30 ms search window
+// and the preceding 10 ms overlap. No whole-track buffers or temporary files.
+pub fn stretch() {
+    let source = word() as usize;
+    let target = word() as usize;
+    assert!(source > 0 && target > 0);
+    let hop = smaller(480, smaller(source, target) / 2);
+    if hop < 2 {
+        let mut last = [0u8; 4];
+        let mut i = 0;
+        let mut j = 0;
+        while j < target {
+            let at = (j as u64 * source as u64 / target as u64) as usize;
+            while i <= at { receive(&mut last); i += 1; }
+            send(&last);
+            j += 1;
+        }
+        skip((source - i) * 4);
+        return;
+    }
+    let search = hop / 2;
+    let capacity = 2 * (hop + search);
+    let mut input = vec![0u8; capacity * 4];
+    let mut previous = vec![0u8; hop * 4];
+    let mut block = vec![0u8; hop * 4];
+    let mut start = 0usize;
+    let mut read = 0usize;
+    let mut out = 0usize;
+    while out < target {
+        let t = (out as u64 * source as u64 / target as u64) as usize;
+        let nominal = smaller(t, source - 2 * hop);
+        let base = if nominal < search { 0 } else { nominal - search };
+        let upper = smaller(nominal + search, source - 2 * hop);
+        let end = upper + 2 * hop;
+        assert!(base >= start && end >= read && end - base <= capacity);
+        if base > read {
+            skip((base - read) * 4);
+            read = base;
+        } else if base > start {
+            let mut k = 0;
+            while k < (read - base) * 4 {
+                input[k] = input[k + (base - start) * 4];
+                k += 1;
+            }
+        }
+        start = base;
+        if end > read {
+            receive(&mut input[(read - base) * 4..(end - base) * 4]);
+            read = end;
+        }
+        let shift = if out == 0 { 0 } else { align(&previous, &input, nominal - base, upper - base, hop) };
+        let n = smaller(hop, target - out);
+        let mut j = 0;
+        while j < n * 2 {
+            let pos = if out == 0 { hop } else { j / 2 };
+            let a = pcm(&previous, j);
+            let b = pcm(&input, 2 * shift + j);
+            put(&mut block, j, (a * (hop - pos) as i64 + b * pos as i64) / hop as i64);
+            j += 1;
+        }
+        let at = (shift + hop) * 4;
+        previous.copy_from_slice(&input[at..at + hop * 4]);
+        send(&block[..n * 4]);
+        out += n;
+    }
+    skip((source - read) * 4);
+}
+
+// Each record supplies the portion of a clip audible in this block.
+// Envelopes use the original clip position even when rendering a subset.
+pub fn mix() {
+    let mut left = word() as usize;
+    let limiter = word() != 0;
+    let mut sum = vec![0i64; 8192];
+    let mut bytes = vec![0u8; 16384];
+    let mut gain = 65536i64;
+    while left > 0 {
+        let n = smaller(left, 4096);
+        let tracks = word();
+        assert!(tracks <= 256);
+        sum.fill(0);
+        let mut k = 0;
+        while k < tracks {
+            let start = word() as usize;
+            let len = word() as usize;
+            let clip_offset = word() as i64;
+            let duration = word() as i64;
+            let level = word() as i64;
+            let fade_in = word() as i64;
+            let fade_out = word() as i64;
+            assert!(level <= 16777216 && start + len <= n && clip_offset + len as i64 <= duration);
+            receive(&mut bytes[..len * 4]);
+            let mut i = 0;
+            while i < len {
+                let t = clip_offset + i as i64;
+                let mut v = level;
+                if t < fade_in { v = v * t / fade_in; }
+                if duration - t < fade_out { v = v * (duration - t) / fade_out; }
+                let index = 2 * (start + i);
+                sum[index] += pcm(&bytes, i * 2) * v;
+                sum[index + 1] += pcm(&bytes, i * 2 + 1) * v;
+                i += 1;
+            }
+            k += 1;
+        }
+        let mut j = 0;
+        while j < n * 2 {
+            let a = sum[j] / 65536;
+            let b = sum[j + 1] / 65536;
+            if limiter {
+                let la = if a < 0 { -a } else { a };
+                let lb = if b < 0 { -b } else { b };
+                let peak = if la > lb { la } else { lb };
+                let want = if peak > 31128 { 31128 * 65536 / peak } else { 65536 };
+                gain = if want <= gain { want } else { gain + (want - gain + 2399) / 2400 };
+            }
+            put(&mut bytes, j, a * gain / 65536);
+            put(&mut bytes, j + 1, b * gain / 65536);
+            j += 2;
+        }
+        send(&bytes[..n * 4]);
+        left -= n;
+    }
+}
