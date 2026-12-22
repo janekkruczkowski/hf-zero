@@ -119,9 +119,9 @@ export function encoderArgs({ width, height, count, audio, fps }, mode, out, opt
           ffv1: 'flac'
         }[codec] ||
           'aac')
+      // FFmpeg 9.1 treats thread_queue_size as a muxer option. Use the
+      // demuxer's default buffering for the raw PCM input across versions.
       args.push(
-        '-thread_queue_size',
-        '256',
         '-f',
         's16le',
         '-ar',

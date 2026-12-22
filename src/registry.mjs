@@ -13,7 +13,9 @@ export function localFile(base, reference, from = base) {
     typeof reference !== 'string' ||
     !reference ||
     reference.includes('\0') ||
-    /^(?:[a-z]+:|\/\/)/i.test(reference)
+    /^[\\/]{2}/.test(reference) ||
+    (/^[a-z]+:/i.test(reference) &&
+      !(process.platform === 'win32' && /^[a-z]:[\\/](?![\\/])/i.test(reference)))
   )
     throw Error('Expected a local asset: ' + reference)
   const target = fs.realpathSync(path.resolve(from, reference))
